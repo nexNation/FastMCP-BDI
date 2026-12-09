@@ -11,7 +11,7 @@ keywords = ["mcp", "fastmcp", "bdi", "a2a", "bidirectional-initiative", "oauth",
 requires-python = ">=3.11"
 dependencies = [
     "fastmcp>=4.2.0",
-    "httpx>=0.28.0",
+    "httpx2>=2.16.0",
     "jsonschema>=4.23.0",
     "pyjwt[crypto]>=2.9.0",
 ]
