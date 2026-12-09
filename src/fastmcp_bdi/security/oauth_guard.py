@@ -142,6 +142,16 @@ class BDIScopeGuardMiddleware(Middleware):
                 )
             return None, headers
 
+        # Allow opaque non-JWT platform tokens validated by outer FastAPI/ASGI middlewares
+        # when BDI headers are absent and strict BDI-only auth is not enforced.
+        if (
+            not self.require_auth
+            and not has_bdi_header
+            and self.token_manager._external_verifier is None
+            and token.count(".") != 2
+        ):
+            return None, headers
+
         try:
             claims = await self.token_manager.verify_token(
                 token,
