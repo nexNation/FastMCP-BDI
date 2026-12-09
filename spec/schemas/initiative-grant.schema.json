@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fastmcp-bdi.dev/schemas/v1/initiative-grant.schema.json",
+  "title": "InitiativeGrant",
+  "description": "Reverse session initiative grant exchanged between MCP-BDI/1.0 peers.",
+  "type": "object",
+  "required": [
+    "grant_id",
+    "correlation_id",
+    "issuer_peer_id",
+    "callback_uri",
+    "access_token",
+    "allowed_scopes",
+    "issued_at",
+    "expires_at",
+    "max_depth",
+    "current_depth"
+  ],
+  "properties": {
+    "grant_id": { "type": "string", "minLength": 4 },
+    "correlation_id": { "type": "string", "minLength": 4 },
+    "issuer_peer_id": { "type": "string", "minLength": 1 },
+    "subject_peer_id": { "type": ["string", "null"] },
+    "callback_uri": { "type": "string", "format": "uri" },
+    "access_token": { "type": "string", "minLength": 16 },
+    "allowed_scopes": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "issued_at": { "type": "string", "format": "date-time" },
+    "expires_at": { "type": "string", "format": "date-time" },
+    "max_depth": { "type": "integer", "minimum": 0 },
+    "current_depth": { "type": "integer", "minimum": 0 },
+    "single_use": { "type": "boolean", "default": false },
+    "expected_output_schema": { "type": ["object", "null"] },
+    "metadata": { "type": "object", "additionalProperties": true }
+  },
+  "additionalProperties": false
+}

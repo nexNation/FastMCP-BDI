@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fastmcp-bdi.dev/schemas/v1/handshake-capability.schema.json",
+  "title": "BDIHandshakeCapability",
+  "description": "Payload carried under capabilities.experimental['mcp.bdi'] during MCP initialize.",
+  "type": "object",
+  "required": ["version", "peer_id", "supports_reverse_init"],
+  "properties": {
+    "version": { "const": "1.0" },
+    "peer_id": { "type": "string", "minLength": 1 },
+    "callback_uri": { "type": ["string", "null"], "format": "uri" },
+    "supports_reverse_init": { "type": "boolean" },
+    "grant": {
+      "anyOf": [
+        { "$ref": "initiative-grant.schema.json" },
+        { "type": "null" }
+      ]
+    }
+  },
+  "additionalProperties": false
+}

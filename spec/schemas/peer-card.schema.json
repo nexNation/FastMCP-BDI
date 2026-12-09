@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fastmcp-bdi.dev/schemas/v1/peer-card.schema.json",
+  "title": "PeerCard",
+  "description": "Public discovery document served at /.well-known/mcp-bdi.json.",
+  "type": "object",
+  "required": [
+    "protocol",
+    "peer_id",
+    "name",
+    "mcp_endpoint",
+    "supports_reverse_init",
+    "supports_handshake_grant",
+    "auth_algorithms"
+  ],
+  "properties": {
+    "protocol": { "const": "mcp-bdi/1.0" },
+    "peer_id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "mcp_endpoint": { "type": "string", "format": "uri" },
+    "supports_reverse_init": { "type": "boolean" },
+    "supports_handshake_grant": { "type": "boolean" },
+    "auth_algorithms": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "jwks_uri": { "type": ["string", "null"], "format": "uri" },
+    "callback_tools": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "metadata": { "type": "object", "additionalProperties": true }
+  },
+  "additionalProperties": false
+}
