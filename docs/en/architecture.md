@@ -1,0 +1,70 @@
+# Architecture & Agnostic Router (`BDIRouter`)
+
+`FastMCP-BDI` separates **domain-agnostic protocol routing** from **application business logic**.
+
+---
+
+## The 4 Core Agnostic Primitives
+
+1. **Neutral Identity & Discovery (`PeerCard`):** Every node serves `/.well-known/mcp-bdi.json` declaring technical capabilities (`peer_id`, `mcp_endpoint`, `auth_algorithms`, `jwks_uri`, `callback_tools`).
+2. **Reverse Initiative Envelope (`InitiativeGrant`):** Self-contained grant carrying `grant_id`, `correlation_id`, `callback_uri`, `access_token`, `allowed_scopes`, `expires_at`, `max_depth`, `single_use`, and `expected_output_schema`.
+3. **Grant Lifecycle Primitives (`bdi__*`):** Built-in protocol tools (`bdi__register_grant`, `bdi__revoke_grant`, `bdi__grant_status`) and inline handshake support (`capabilities.experimental["mcp.bdi"]`).
+4. **Scope & Capability Session Broker (`BDIRouter`):** Pure message switch and OAuth/ACL enforcer with zero domain rules embedded.
+
+---
+
+## Hub-and-Spoke Topology with `BDIRouter`
+
+In multi-node environments — such as a **Voice Telephony Agent** (millisecond latency) collaborating with an **AutoCAD Engineering Agent** (multi-minute jobs behind local NAT) and an **Omnichannel System** — point-to-point coupling quickly becomes unmanageable.
+
+`BDIRouter` centralizes governance, backpressure, and network isolation:
+
+```mermaid
+flowchart LR
+    V["📞 Voice Agent<br/>(Millisecond Latency)"]
+    O["💬 Omnichannel Gateway<br/>(Deterministic)"]
+    R{{"🛡️ BDIRouter<br/>ACLRoutePolicy + Proxy Grants<br/>Memory / Redis Store"}}
+    C["📐 AutoCAD Workstation<br/>(Behind NAT / Heavy CAD)"]
+    W["⚙️ Batch Worker<br/>(Async Jobs)"]
+
+    V -- "1. bdi__delegate + Caller Grant" --> R
+    O -- "1. bdi__delegate + Caller Grant" --> R
+    R -- "2. Proxy Grant (callback_uri = Router)" --> C
+    R -- "2. Proxy Grant (callback_uri = Router)" --> W
+    C -. "3. bdi__router_callback" .-> R
+    W -. "3. bdi__router_callback" .-> R
+    R -. "4. Verified relay to Caller" .-> V
+    R -. "4. Verified relay to Caller" .-> O
+```
+
+### Key Benefits of `BDIRouter`
+
+- **Complete Network & Credential Isolation:** When Node A delegates to Node B via `BDIRouter`, the router stores `proxy_grant_id -> caller_grant` in Redis/Memory and mints a fresh **Proxy Grant** pointing `callback_uri` to the **Router itself**. Node B never learns Node A's internal URL or original token.
+- **Pace Translation (Non-Blocking Dispatch):** With `async_dispatch=True` (default), `router.delegate(...)` validates policy, schedules background delivery to the heavy worker, and returns an `accepted` receipt (`task_id`, `route_id`, `correlation_id`) in ~1ms so live phone calls or chat webhooks never stall.
+- **Declarative Matrix Governance (`ACLRoutePolicy`):**
+
+```python
+from fastmcp_bdi import ACLRoutePolicy, BDIRouter
+
+policy = ACLRoutePolicy({
+    "voice-agent": {"autocad-agent": {"generate_floorplan"}},
+    "omnichannel": {"billing-worker": {"*"}},
+    # Any unlisted route (e.g. web-scraper -> voice-agent) is denied with -32008 BDI_ROUTE_FORBIDDEN!
+})
+
+router = BDIRouter(
+    "Studio-Router",
+    peer_id="studio-router",
+    public_uri="https://router.internal/mcp",
+    policy=policy,
+)
+```
+
+---
+
+## Pluggable Storage Backends (`GrantStore`)
+
+| Store | Best For | TTL & Concurrency Mechanism |
+|---|---|---|
+| `MemoryGrantStore` | Local development, unit tests, single-process services | Async `asyncio.Lock` with automatic lazy TTL purge |
+| `RedisGrantStore` | Multi-worker production nodes & `BDIRouter` clusters | Native Redis `SET ... EX <ttl>` expiration + atomic `SET NX` single-use consumption |

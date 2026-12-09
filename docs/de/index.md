@@ -1,0 +1,62 @@
+# FastMCP-BDI (`mcp-bdi/1.0`)
+
+**Symmetrische Sitzungsinitiative, Rückgabeverträge beim Aufruf und Zero-Trust-Multi-Peer-Routing für FastMCP 4.2+.**
+
+---
+
+## Das Problem: Bidirektionale Nachrichten ≠ Symmetrische Initiative
+
+Das **Model Context Protocol (MCP)** ermöglicht zwar bidirektionale JSON-RPC-2.0-Nachrichten *solange eine Verbindung geöffnet ist*, der Sitzungsaufbau ist jedoch strikt **einseitig**:
+
+1. Nur der **Aufrufer (Client/Host)** kann eine Sitzung eröffnen (`initialize`).
+2. Der **Aufgerufene (Server)** ist passiv: Sobald die HTTP-Anfrage endet oder ein Hintergrundprozess 45 Minuten dauert (AutoCAD-Grundrisserstellung, Bank-Batchlauf, tiefe Web-Recherche oder menschliche Freigabe), kann der MCP-Server nicht von selbst „aufwachen" und eine authentifizierte Rücksitzung zum Partner eröffnen.
+
+!!! tip "Der Paradigmenwechsel von FastMCP-BDI"
+    **FastMCP-BDI** löst die **Symmetrie der Sitzungsinitiative** direkt auf Basis von **FastMCP 4.2+**, ohne ein proprietäres Protokoll einzuführen. Jeder `FastMCPBDI`-Knoten fungiert gleichzeitig als MCP-Server (mit dynamischer OAuth/JWT-Scope-Prüfung) und als autonomer MCP-Client (der bei Abschluss eines Jobs eigenständig die Initiative übernimmt).
+
+---
+
+## Standard-MCP vs. Klassische Webhooks vs. FastMCP-BDI
+
+| Funktion | Standard-MCP | Klassische REST-Webhooks | **FastMCP-BDI (`mcp-bdi/1.0`)** |
+|---|:---:|:---:|:---:|
+| Automatische Schema-Erkennung (`tools/list`) | ✅ | ❌ | ✅ **(Dynamisch per JWT-Scope gefiltert)** |
+| Eigenständiger Rückruf nach Sitzungsende | ❌ | ✅ | ✅ |
+| Keine fest codierten Callback-URLs | ❌ | ❌ *(statische Konfiguration)* | ✅ **(Kurzlebiger `InitiativeGrant`)** |
+| Vorab-Validierung per JSON Schema | ❌ | ❌ *(manuell)* | ✅ **(`expected_output_schema`)** |
+| Aufgabenbezogene OAuth/JWT-Scopes, TTL & Einmalnutzung | ❌ | ❌ *(statisches Geheimnis)* | ✅ **(Ed25519 / RS256 / HS256 / JWKS)** |
+| Anti-Transitivitätsgrenze (`max_depth`) | ❌ | ❌ | ✅ **(Schutz vor *Confused Deputy*)** |
+| Agnostischer Router mit NAT-Isolierung (`BDIRouter`) | ❌ | ❌ | ✅ **(Proxy Grants + Redis TTL)** |
+
+---
+
+## Ablauf der Symmetrischen Initiative
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Knoten A (Omnichannel / Sprachagent)
+    participant B as Knoten B (Billing-Worker / AutoCAD)
+
+    Note over A: Erstellt InitiativeGrant (Ed25519 JWT)<br/>allowed_scopes=["on_job_ready"], TTL=30m
+    A->>B: tools/call("enqueue_job", payload + grant)
+    B-->>A: Sofortiges ACK {"status": "queued"} (Sitzung geschlossen!)
+
+    Note over B: Langlaufende asynchrone Verarbeitung<br/>(Sekunden, Minuten oder Stunden...)
+
+    Note over B: Prüft expected_output_schema<br/>und KEHRT DIE INITIATIVE UM!
+    B->>A: Öffnet neue MCP-Sitzung (Bearer <grant_token>)
+    Note over A: BDIScopeGuardMiddleware:<br/>1. Prüft JWT, TTL, aud & Widerruf<br/>2. Filtert tools/list auf allowed_scopes<br/>3. Verbraucht single_use-Grant atomar
+    B->>A: tools/call("on_job_ready", validiertes_ergebnis)
+    A-->>B: {"delivery_status": "ok"}
+```
+
+---
+
+## Für KI-Agenten und 100 % Deterministische Systeme
+
+Da `FastMCP-BDI` ausschließlich auf **JSON-Schema-Verträgen** und **OAuth/JWT-Grants** basiert, **ist ein LLM vollkommen optional**:
+
+- **Deterministisch ↔ Deterministisch:** Ein Omnichannel-Chat-Gateway startet einen Abrechnungs-Batchjob und empfängt das fertige PDF asynchron ohne statisch hinterlegte Webhooks.
+- **KI-Agent ↔ Deterministisch:** Ein Telefonie-Sprachagent stößt einen ERP-Job an und erhält während des Gesprächs eine Rückmeldung (oder initiiert einen Rückruf, falls das Telefonat innerhalb der TTL bereits beendet wurde).
+- **KI-Agent ↔ KI-Agent:** Spezialisierte Agenten arbeiten über `BDIRouter` mit zentraler ACL-Governance und `correlation_id`-Audit-Trail zusammen.

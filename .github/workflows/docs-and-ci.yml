@@ -1,0 +1,62 @@
+name: CI & Multi-Language Docs (GitHub Pages)
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-${{ github.ref }}"
+  cancel-in-progress: false
+
+jobs:
+  test-and-lint:
+    name: Tests & Lint (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --all-extras --all-groups
+      - name: Run Ruff linter
+        run: uv run ruff check src tests examples
+      - name: Run Pytest suite
+        run: uv run pytest -v
+      - name: Verify strict MkDocs i18n build (EN, PT, ES, DE)
+        run: uv run mkdocs build --strict
+
+  deploy-pages:
+    name: Deploy Multi-Language Docs to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: test-and-lint
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Build MkDocs Material i18n site
+        run: |
+          uv sync --group docs
+          uv run mkdocs build --strict
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

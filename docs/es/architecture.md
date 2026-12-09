@@ -1,0 +1,56 @@
+# Arquitectura y Router Agnóstico (`BDIRouter`)
+
+`FastMCP-BDI` separa por completo el **enrutamiento agnóstico del protocolo** de la **lógica de negocio de cada aplicación**.
+
+---
+
+## Las 4 Primitivas Universales del Núcleo
+
+1. **Identidad y Descubrimiento Neutro (`PeerCard`):** Cada nodo publica `/.well-known/mcp-bdi.json` declarando capacidades técnicas (`peer_id`, `mcp_endpoint`, `auth_algorithms`, `jwks_uri`, `callback_tools`).
+2. **Sobre de Concesión Inversa (`InitiativeGrant`):** Concesión autosuficiente con `grant_id`, `correlation_id`, `callback_uri`, `access_token`, `allowed_scopes`, `expires_at`, `max_depth`, `single_use` y `expected_output_schema`.
+3. **Primitivas de Ciclo de Vida (`bdi__*`):** Herramientas integradas (`bdi__register_grant`, `bdi__revoke_grant`, `bdi__grant_status`) y soporte inline en el handshake (`capabilities.experimental["mcp.bdi"]`).
+4. **Session Broker Basado en Alcances (`BDIRouter`):** Conmutador puro de mensajes y validador OAuth/ACL sin reglas de dominio incrustadas.
+
+---
+
+## Topología Hub-and-Spoke con `BDIRouter`
+
+```mermaid
+flowchart LR
+    V["📞 Agente de Voz<br/>(Latencia en ms)"]
+    O["💬 Gateway Omnicanal<br/>(Determinista)"]
+    R{{"🛡️ BDIRouter<br/>ACLRoutePolicy + Proxy Grants<br/>Memory / Redis Store"}}
+    C["📐 Estación AutoCAD<br/>(Detrás de NAT / Tarea Larga)"]
+    W["⚙️ Worker por Lotes<br/>(Jobs Asíncronos)"]
+
+    V -- "1. bdi__delegate + Grant Original" --> R
+    O -- "1. bdi__delegate + Grant Original" --> R
+    R -- "2. Proxy Grant (callback_uri = Router)" --> C
+    R -- "2. Proxy Grant (callback_uri = Router)" --> W
+    C -. "3. bdi__router_callback" .-> R
+    W -. "3. bdi__router_callback" .-> R
+    R -. "4. Relay verificado al Emisor" .-> V
+    R -. "4. Relay verificado al Emisor" .-> O
+```
+
+### Ventajas Clave de `BDIRouter`
+
+- **Aislamiento Total de Red y Credenciales:** Cuando el Nodo A delega en el Nodo B a través de `BDIRouter`, el router guarda `proxy_grant_id -> caller_grant` en Redis/Memoria y emite un **Proxy Grant** apuntando `callback_uri` al **propio Router**. El Nodo B jamás conoce la URL privada ni el token original del Nodo A.
+- **Traducción de Ritmo (Despacho No Bloqueante):** Con `async_dispatch=True`, `router.delegate(...)` devuelve un recibo `accepted` (`task_id`, `route_id`, `correlation_id`) en ~1 ms.
+- **Gobernanza Declarativa (`ACLRoutePolicy`):**
+
+```python
+from fastmcp_bdi import ACLRoutePolicy, BDIRouter
+
+policy = ACLRoutePolicy({
+    "voice-agent": {"autocad-agent": {"generate_floorplan"}},
+    "omnichannel": {"billing-worker": {"*"}},
+})
+
+router = BDIRouter(
+    "Studio-Router",
+    peer_id="studio-router",
+    public_uri="https://router.internal/mcp",
+    policy=policy,
+)
+```

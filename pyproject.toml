@@ -5,7 +5,7 @@ description = "Bidirectional Initiative (BDI) extension for FastMCP 4.2+: symmet
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [
-    { name = "marcio-rgb", email = "marcio@fastmob.com.br" }
+    { name = "nexNation", email = "marcio@fastmob.com.br" }
 ]
 keywords = ["mcp", "fastmcp", "bdi", "a2a", "bidirectional-initiative", "oauth", "json-rpc", "agents"]
 requires-python = ">=3.11"
@@ -15,6 +15,12 @@ dependencies = [
     "jsonschema>=4.23.0",
     "pyjwt[crypto]>=2.9.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/nexNation/FastMCP-BDI"
+Documentation = "https://nexNation.github.io/FastMCP-BDI/"
+Repository = "https://github.com/nexNation/FastMCP-BDI"
+Issues = "https://github.com/nexNation/FastMCP-BDI/issues"
 
 [project.optional-dependencies]
 redis = [
@@ -31,6 +37,10 @@ dev = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.25.0",
     "ruff>=0.9.0",
+]
+docs = [
+    "mkdocs-material>=9.5.0",
+    "mkdocs-static-i18n>=1.2.0",
 ]
 
 [tool.pytest.ini_options]
