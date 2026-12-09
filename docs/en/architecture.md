@@ -67,7 +67,14 @@ router = BDIRouter(
 | Store | Best For | TTL & Concurrency Mechanism |
 |---|---|---|
 | `MemoryGrantStore` | Local development, unit tests, single-process services | Async `asyncio.Lock` with automatic lazy TTL purge |
+| `SQLiteGrantStore` | Single-host bare-metal services surviving restarts (zero external deps) | SQLite WAL mode + indexed `expires_ts` automatic purge |
 | `RedisGrantStore` | Multi-worker production nodes & `BDIRouter` clusters | Native Redis `SET ... EX <ttl>` expiration + atomic `SET NX` single-use consumption |
+
+---
+
+## Declarative Event Bus (`bdi__subscribe` / `bdi__publish_event`)
+
+To eliminate point-to-point REST webhooks altogether, `BDIRouter` supports grant-backed event subscriptions with glob topics (`message.*`), multi-tenant isolation (`tenant_id`), payload filters, `expected_output_schema` contract validation, and multi-subscriber fan-out via `bdi__subscribe`, `bdi__unsubscribe`, `bdi__list_subscriptions`, and `bdi__publish_event`.
 
 ---
 

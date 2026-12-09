@@ -37,6 +37,7 @@ flowchart LR
 
 - **Aislamiento Total de Red y Credenciales:** Cuando el Nodo A delega en el Nodo B a través de `BDIRouter`, el router guarda `proxy_grant_id -> caller_grant` en Redis/Memoria y emite un **Proxy Grant** apuntando `callback_uri` al **propio Router**. El Nodo B jamás conoce la URL privada ni el token original del Nodo A.
 - **Traducción de Ritmo (Despacho No Bloqueante):** Con `async_dispatch=True`, `router.delegate(...)` devuelve un recibo `accepted` (`task_id`, `route_id`, `correlation_id`) en ~1 ms.
+- **Bus Declarativo de Eventos (`bdi__subscribe` / `bdi__publish_event`):** Reemplaza los webhooks REST punto a punto con suscripciones respaldadas por `InitiativeGrant`, aislamiento `tenant_id`, filtros y *fan-out* multiconector, persistidas en `MemoryGrantStore`, `SQLiteGrantStore` o `RedisGrantStore`.
 - **Gobernanza Declarativa (`ACLRoutePolicy`):**
 
 ```python

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import uuid4
@@ -191,6 +192,87 @@ class MediatedRouteRecord(BaseModel):
     proxy_grant_id: str
     caller_grant: InitiativeGrant
     default_callback_tool: str
+    tenant_id: str | None = None
     created_at: datetime = Field(default_factory=_utc_now)
     expires_at: datetime
     status: Literal["accepted", "completed", "failed", "revoked"] = "accepted"
+
+
+class EventSubscriptionRecord(BaseModel):
+    """Declarative reverse-initiative event subscription eliminating point-to-point webhooks."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    subscription_id: str = Field(default_factory=lambda: f"sub_{uuid4().hex[:16]}")
+    topic: str = Field(..., min_length=1)
+    subscriber_peer_id: str = Field(..., min_length=1)
+    publisher_peer_id: str | None = None
+    tenant_id: str | None = None
+    callback_tool: str = Field(..., min_length=1)
+    subscriber_grant: InitiativeGrant
+    filters: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=_utc_now)
+    expires_at: datetime
+
+    @model_validator(mode="after")
+    def _normalize_tz(self) -> EventSubscriptionRecord:
+        if self.created_at.tzinfo is None:
+            self.created_at = self.created_at.replace(tzinfo=UTC)
+        if self.expires_at.tzinfo is None:
+            self.expires_at = self.expires_at.replace(tzinfo=UTC)
+        return self
+
+    def is_expired(self, now: datetime | None = None) -> bool:
+        ref = now or _utc_now()
+        if ref.tzinfo is None:
+            ref = ref.replace(tzinfo=UTC)
+        return ref >= self.expires_at or self.subscriber_grant.is_expired(ref)
+
+    def matches_event(
+        self,
+        *,
+        topic: str,
+        publisher_peer_id: str,
+        tenant_id: str | None = None,
+        payload: dict[str, Any] | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> bool:
+        """Check whether an emitted event matches topic, peer, tenant, and filters."""
+        if self.is_expired():
+            return False
+        if not fnmatch.fnmatchcase(topic, self.topic):
+            return False
+        if (
+            self.publisher_peer_id
+            and self.publisher_peer_id != "*"
+            and self.publisher_peer_id != publisher_peer_id
+        ):
+            return False
+        if self.tenant_id is not None and self.tenant_id != tenant_id:
+            return False
+        if self.filters:
+            data = payload or {}
+            meta = metadata or {}
+            for key, expected in self.filters.items():
+                actual = meta[key] if key in meta else data.get(key)
+                if isinstance(expected, list):
+                    if actual not in expected:
+                        return False
+                elif actual != expected:
+                    return False
+        return True
+
+    def public_summary(self) -> dict[str, Any]:
+        """Return non-sensitive subscription metadata (never exposing raw grant access_token)."""
+        return {
+            "subscription_id": self.subscription_id,
+            "topic": self.topic,
+            "subscriber_peer_id": self.subscriber_peer_id,
+            "publisher_peer_id": self.publisher_peer_id,
+            "tenant_id": self.tenant_id,
+            "callback_tool": self.callback_tool,
+            "grant_id": self.subscriber_grant.grant_id,
+            "filters": self.filters,
+            "created_at": self.created_at.isoformat(),
+            "expires_at": self.expires_at.isoformat(),
+        }

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -108,6 +111,52 @@ class BDITokenManager:
             signing_key=priv,
             verification_key=priv.public_key(),
             key_id=key_id,
+            expected_audience=expected_audience,
+        )
+
+    @classmethod
+    def from_ed25519_pem_file(
+        cls,
+        path: str | Path,
+        *,
+        expected_audience: str | None = None,
+        key_id: str | None = None,
+    ) -> BDITokenManager:
+        """Load an Ed25519 keypair from disk, or atomically generate and persist one (0600)."""
+        pem_path = Path(path)
+        if pem_path.exists():
+            pem_bytes = pem_path.read_bytes()
+            loaded_key = serialization.load_pem_private_key(pem_bytes, password=None)
+            if not isinstance(loaded_key, Ed25519PrivateKey):
+                raise ValueError(f"Key at '{pem_path}' is not an Ed25519 private key.")
+            priv = loaded_key
+        else:
+            pem_path.parent.mkdir(parents=True, exist_ok=True)
+            priv = Ed25519PrivateKey.generate()
+            pem_bytes = priv.private_bytes(
+                encoding=serialization.Encoding.PEM,
+                format=serialization.PrivateFormat.PKCS8,
+                encryption_algorithm=serialization.NoEncryption(),
+            )
+            tmp_path = pem_path.with_suffix(f"{pem_path.suffix}.tmp")
+            fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.write(fd, pem_bytes)
+            finally:
+                os.close(fd)
+            tmp_path.replace(pem_path)
+
+        pub = priv.public_key()
+        raw_pub = pub.public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+        derived_kid = key_id or f"bdi-ed25519-{hashlib.sha256(raw_pub).hexdigest()[:12]}"
+        return cls(
+            algorithm="EdDSA",
+            signing_key=priv,
+            verification_key=pub,
+            key_id=derived_kid,
             expected_audience=expected_audience,
         )
 

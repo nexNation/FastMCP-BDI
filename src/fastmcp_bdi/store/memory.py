@@ -5,7 +5,12 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime, timedelta
 
-from fastmcp_bdi.protocol.grants import InitiativeGrant, MediatedRouteRecord, RegisteredPeer
+from fastmcp_bdi.protocol.grants import (
+    EventSubscriptionRecord,
+    InitiativeGrant,
+    MediatedRouteRecord,
+    RegisteredPeer,
+)
 from fastmcp_bdi.store.base import GrantStore
 
 
@@ -20,6 +25,7 @@ class MemoryGrantStore(GrantStore):
         self._consumed: dict[str, datetime] = {}
         self._peers: dict[str, RegisteredPeer] = {}
         self._routes: dict[str, MediatedRouteRecord] = {}
+        self._subscriptions: dict[str, EventSubscriptionRecord] = {}
 
     def _purge_expired_unlocked(self) -> None:
         now = datetime.now(UTC)
@@ -33,6 +39,8 @@ class MemoryGrantStore(GrantStore):
             self._consumed.pop(gid, None)
         for pid in [k for k, r in self._routes.items() if now >= r.expires_at]:
             self._routes.pop(pid, None)
+        for sid in [k for k, s in self._subscriptions.items() if s.is_expired(now)]:
+            self._subscriptions.pop(sid, None)
 
     async def save_inbound_grant(self, grant: InitiativeGrant) -> None:
         async with self._lock:
@@ -128,3 +136,34 @@ class MemoryGrantStore(GrantStore):
         async with self._lock:
             self._purge_expired_unlocked()
             return self._routes.pop(proxy_grant_id, None) is not None
+
+    async def save_subscription(self, subscription: EventSubscriptionRecord) -> None:
+        async with self._lock:
+            self._purge_expired_unlocked()
+            if not subscription.is_expired():
+                self._subscriptions[subscription.subscription_id] = subscription
+
+    async def get_subscription(self, subscription_id: str) -> EventSubscriptionRecord | None:
+        async with self._lock:
+            self._purge_expired_unlocked()
+            return self._subscriptions.get(subscription_id)
+
+    async def delete_subscription(self, subscription_id: str) -> bool:
+        async with self._lock:
+            self._purge_expired_unlocked()
+            return self._subscriptions.pop(subscription_id, None) is not None
+
+    async def list_subscriptions(
+        self,
+        *,
+        subscriber_peer_id: str | None = None,
+        tenant_id: str | None = None,
+    ) -> list[EventSubscriptionRecord]:
+        async with self._lock:
+            self._purge_expired_unlocked()
+            items = list(self._subscriptions.values())
+            if subscriber_peer_id is not None:
+                items = [s for s in items if s.subscriber_peer_id == subscriber_peer_id]
+            if tenant_id is not None:
+                items = [s for s in items if s.tenant_id in (None, tenant_id)]
+            return items

@@ -66,7 +66,14 @@ router = BDIRouter(
 | Store | Ideal Para | Mecanismo de TTL e Concorrência |
 |---|---|---|
 | `MemoryGrantStore` | Desenvolvimento local, testes unitários, serviço single-process | `asyncio.Lock` com limpeza automática de itens expirados |
+| `SQLiteGrantStore` | Serviços bare-metal single-host resilientes a restart (zero dependências extras) | SQLite em modo WAL + expurgo automático indexado por `expires_ts` |
 | `RedisGrantStore` | Clusters multi-worker e instâncias distribuídas do `BDIRouter` | `SET ... EX <ttl>` nativo do Redis + consumo atômico `SET NX` |
+
+---
+
+## Barramento Declarativo de Eventos (`bdi__subscribe` / `bdi__publish_event`)
+
+Para eliminar definitivamente webhooks REST ponto-a-ponto, o `BDIRouter` suporta subscrições declarativas baseadas em `InitiativeGrant` com tópicos glob (`message.*`), isolamento multi-tenant (`tenant_id`), filtros de atributos (`filters`), validação de `expected_output_schema` e *fan-out* multi-assinante através das tools `bdi__subscribe`, `bdi__unsubscribe`, `bdi__list_subscriptions` e `bdi__publish_event`.
 
 ---
 

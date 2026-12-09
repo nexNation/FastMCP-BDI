@@ -121,6 +121,17 @@ class BDIScopeGuardMiddleware(Middleware):
     async def _resolve_bdi_claims(self) -> tuple[VerifiedGrantClaims | None, dict[str, str]]:
         token, headers = self._extract_raw_bearer()
         has_bdi_header = "x-bdi-grant-id" in headers
+        acc = get_access_token()
+
+        # Coexist cleanly with upstream FastMCP AuthProvider/TokenVerifier authenticating
+        # non-BDI opaque platform tokens (where acc is populated without BDI grant claims).
+        if (
+            acc is not None
+            and not has_bdi_header
+            and not acc.claims.get("bdi")
+            and not acc.claims.get("jti")
+        ):
+            return None, headers
 
         if not token:
             if self.require_auth or has_bdi_header:

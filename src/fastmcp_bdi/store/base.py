@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from fastmcp_bdi.protocol.grants import InitiativeGrant, MediatedRouteRecord, RegisteredPeer
+from fastmcp_bdi.protocol.grants import (
+    EventSubscriptionRecord,
+    InitiativeGrant,
+    MediatedRouteRecord,
+    RegisteredPeer,
+)
 
 
 class GrantStore(ABC):
@@ -83,3 +88,26 @@ class GrantStore(ABC):
     @abstractmethod
     async def delete_route(self, proxy_grant_id: str) -> bool:
         """Delete a mediated route."""
+
+    # --- Event subscriptions (reverse-initiative event bus) ---
+
+    @abstractmethod
+    async def save_subscription(self, subscription: EventSubscriptionRecord) -> None:
+        """Persist or update a declarative event subscription until its expires_at TTL."""
+
+    @abstractmethod
+    async def get_subscription(self, subscription_id: str) -> EventSubscriptionRecord | None:
+        """Retrieve an active event subscription by subscription_id."""
+
+    @abstractmethod
+    async def delete_subscription(self, subscription_id: str) -> bool:
+        """Delete an event subscription, returning True if it existed."""
+
+    @abstractmethod
+    async def list_subscriptions(
+        self,
+        *,
+        subscriber_peer_id: str | None = None,
+        tenant_id: str | None = None,
+    ) -> list[EventSubscriptionRecord]:
+        """List all active (non-expired) event subscriptions, optionally filtered."""

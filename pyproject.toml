@@ -1,6 +1,6 @@
 [project]
 name = "fastmcp-bdi"
-version = "0.1.0"
+version = "0.2.0"
 description = "Bidirectional Initiative (BDI) extension for FastMCP 4.2+: symmetric session initiation, OAuth/JWT reverse session grants with TTL, zero-trust scope enforcement, and agnostic multi-peer session routing."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -10,7 +10,7 @@ authors = [
 keywords = ["mcp", "fastmcp", "bdi", "a2a", "bidirectional-initiative", "oauth", "json-rpc", "agents"]
 requires-python = ">=3.11"
 dependencies = [
-    "fastmcp>=4.2.7",
+    "fastmcp>=4.2.0",
     "httpx>=0.28.0",
     "jsonschema>=4.23.0",
     "pyjwt[crypto]>=2.9.0",

@@ -37,6 +37,7 @@ flowchart LR
 
 - **Vollständige Netzwerk- & Anmeldedaten-Isolierung:** Wenn Knoten A über `BDIRouter` an Knoten B delegiert, speichert der Router `proxy_grant_id -> caller_grant` in Redis/Speicher und stellt einen **Proxy Grant** aus, dessen `callback_uri` ausschließlich auf den **Router selbst** zeigt. Knoten B erfährt niemals die interne Adresse oder das Original-Token von Knoten A.
 - **Geschwindigkeitsentkopplung (Nicht-blockierender Dispatch):** Mit `async_dispatch=True` liefert `router.delegate(...)` in ~1 ms eine `accepted`-Quittung (`task_id`, `route_id`, `correlation_id`).
+- **Deklarativer Event-Bus (`bdi__subscribe` / `bdi__publish_event`):** Ersetzt Punkt-zu-Punkt-REST-Webhooks durch `InitiativeGrant`-basierte Abonnements mit `tenant_id`-Mandantentrennung, Filtern und Multi-Subscriber-Fan-out (`MemoryGrantStore`, `SQLiteGrantStore`, `RedisGrantStore`).
 - **Deklarative Matrix-Governance (`ACLRoutePolicy`):**
 
 ```python

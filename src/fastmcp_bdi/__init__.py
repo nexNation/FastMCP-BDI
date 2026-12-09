@@ -8,6 +8,7 @@ from fastmcp_bdi.protocol import (
     BDIHandshakeCapability,
     ContractValidationError,
     DepthExceededError,
+    EventSubscriptionRecord,
     GrantExpiredError,
     GrantNotFoundError,
     GrantRevokedError,
@@ -29,7 +30,7 @@ from fastmcp_bdi.security import (
     BDITokenVerifier,
     VerifiedGrantClaims,
 )
-from fastmcp_bdi.store import GrantStore, MemoryGrantStore, RedisGrantStore
+from fastmcp_bdi.store import GrantStore, MemoryGrantStore, RedisGrantStore, SQLiteGrantStore
 
 __version__ = "0.1.0"
 
@@ -46,6 +47,7 @@ __all__ = [
     "BDITokenVerifier",
     "ContractValidationError",
     "DepthExceededError",
+    "EventSubscriptionRecord",
     "FastMCPBDI",
     "GrantExpiredError",
     "GrantNotFoundError",
@@ -61,6 +63,7 @@ __all__ = [
     "RegisteredPeer",
     "RouteForbiddenError",
     "RoutePolicy",
+    "SQLiteGrantStore",
     "ScopeViolationError",
     "VerifiedGrantClaims",
     "__version__",

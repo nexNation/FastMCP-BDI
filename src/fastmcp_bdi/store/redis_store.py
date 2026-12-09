@@ -5,7 +5,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from fastmcp_bdi.protocol.grants import InitiativeGrant, MediatedRouteRecord, RegisteredPeer
+from fastmcp_bdi.protocol.grants import (
+    EventSubscriptionRecord,
+    InitiativeGrant,
+    MediatedRouteRecord,
+    RegisteredPeer,
+)
 from fastmcp_bdi.store.base import GrantStore
 
 
@@ -176,3 +181,54 @@ class RedisGrantStore(GrantStore):
     async def delete_route(self, proxy_grant_id: str) -> bool:
         deleted = await self._redis.delete(self._k("route", proxy_grant_id))
         return bool(deleted)
+
+    async def save_subscription(self, subscription: EventSubscriptionRecord) -> None:
+        now = datetime.now(UTC)
+        ttl = min(
+            int((subscription.expires_at - now).total_seconds()),
+            subscription.subscriber_grant.ttl_remaining_seconds(now),
+        )
+        if ttl <= 0:
+            return
+        await self._redis.set(
+            self._k("sub", subscription.subscription_id),
+            subscription.model_dump_json(),
+            ex=ttl,
+        )
+
+    async def get_subscription(self, subscription_id: str) -> EventSubscriptionRecord | None:
+        raw = self._decode(await self._redis.get(self._k("sub", subscription_id)))
+        if not raw:
+            return None
+        sub = EventSubscriptionRecord.model_validate_json(raw)
+        if sub.is_expired():
+            await self._redis.delete(self._k("sub", subscription_id))
+            return None
+        return sub
+
+    async def delete_subscription(self, subscription_id: str) -> bool:
+        deleted = await self._redis.delete(self._k("sub", subscription_id))
+        return bool(deleted)
+
+    async def list_subscriptions(
+        self,
+        *,
+        subscriber_peer_id: str | None = None,
+        tenant_id: str | None = None,
+    ) -> list[EventSubscriptionRecord]:
+        pattern = self._k("sub", "*")
+        subs: list[EventSubscriptionRecord] = []
+        async for key in self._redis.scan_iter(match=pattern):
+            raw = self._decode(await self._redis.get(key))
+            if not raw:
+                continue
+            sub = EventSubscriptionRecord.model_validate_json(raw)
+            if sub.is_expired():
+                await self._redis.delete(key)
+                continue
+            if subscriber_peer_id is not None and sub.subscriber_peer_id != subscriber_peer_id:
+                continue
+            if tenant_id is not None and sub.tenant_id not in (None, tenant_id):
+                continue
+            subs.append(sub)
+        return subs

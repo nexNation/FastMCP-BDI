@@ -32,7 +32,7 @@ uv sync --all-extras --all-groups
 ### Required Environment & Runtime Assumptions
 
 - Python `>=3.11` (`3.12+` recommended).
-- Core dependencies installed automatically: `fastmcp>=4.2.7`, `pyjwt[crypto]>=2.9.0`, `jsonschema>=4.23.0`, `httpx>=0.28.0`.
+- Core dependencies installed automatically: `fastmcp>=4.2.0`, `pyjwt[crypto]>=2.9.0`, `jsonschema>=4.23.0`, `httpx>=0.28.0`.
 - Optional distributed store: `redis>=5.2.0` (`redis.asyncio`).
 
 ---

@@ -116,6 +116,17 @@ Em topologias multi-nó (Hub-and-Spoke), os nós não precisam conhecer os ender
 
 ---
 
+## 4.1. Barramento Declarativo de Eventos sobre Concessão (`EventSubscriptionRecord`)
+
+Para eliminar webhooks REST ponto-a-ponto quando eventos de domínio nascem espontaneamente em um produtor (ex.: `call.completed`, `message.created`, `campaign.finished`), o `BDIRouter` expõe quatro primitivas padrão sobre `mcp-bdi/1.0`:
+
+- `bdi__subscribe`: Registra `EventSubscriptionRecord` vinculando `topic` (suporta glob como `message.*`), `subscriber_peer_id`, `publisher_peer_id` opcional, `tenant_id` opcional, `filters` de metadados/payload e um `InitiativeGrant` multi-uso (`single_use=False`).
+- `bdi__unsubscribe`: Cancela imediatamente uma subscrição ativa pelo `subscription_id`.
+- `bdi__list_subscriptions`: Lista subscrições ativas sem jamais expor `access_token`.
+- `bdi__publish_event`: Publica um evento no Roteador, que valida a política `RoutePolicy`, o contrato `expected_output_schema` de cada assinante e realiza *fan-out* autenticado via iniciativa reversa (`X-BDI-Event-ID`, `X-BDI-Event-Topic`, `X-BDI-Event-Publisher`, `X-Tenant-Id`).
+
+---
+
 ## 5. Diretrizes em Markdown para Implementação e Documentação por IAs
 
 Qualquer agente de IA que implemente, audite ou porte esta especificação (`mcp-bdi/1.0`) para Python, TypeScript, Go ou Rust deve seguir este blueprint:

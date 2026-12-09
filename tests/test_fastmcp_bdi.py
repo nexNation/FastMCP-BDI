@@ -20,6 +20,7 @@ from fastmcp_bdi import (
     BDITokenManager,
     ContractValidationError,
     DepthExceededError,
+    EventSubscriptionRecord,
     FastMCPBDI,
     GrantExpiredError,
     GrantRevokedError,
@@ -27,6 +28,7 @@ from fastmcp_bdi import (
     RedisGrantStore,
     RouteForbiddenError,
     ScopeViolationError,
+    SQLiteGrantStore,
     build_experimental_capabilities,
     extract_handshake_capability,
 )
@@ -483,9 +485,10 @@ async def test_handshake_inline_grant_captured_via_on_initialize() -> None:
 
 
 @pytest.mark.asyncio
-async def test_memory_and_redis_store_parity() -> None:
+async def test_memory_redis_and_sqlite_store_parity(tmp_path: Any) -> None:
     fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
-    stores = [MemoryGrantStore(), RedisGrantStore(fake_redis, key_prefix="parity")]
+    sqlite_store = SQLiteGrantStore(tmp_path / "bdi.db")
+    stores = [MemoryGrantStore(), RedisGrantStore(fake_redis, key_prefix="parity"), sqlite_store]
     issuer = FastMCPBDI("Issuer", peer_id="iss", public_uri="http://iss.local/mcp")
 
     for store in stores:
@@ -498,4 +501,212 @@ async def test_memory_and_redis_store_parity() -> None:
         assert await store.revoke_grant(g.grant_id) is False or True
         assert await store.is_revoked(g.grant_id) is True
 
+        sub_grant = await issuer.issue_grant(allowed_scopes=["on_evt"], ttl_seconds=120)
+        sub = EventSubscriptionRecord(
+            topic="chat.message.*",
+            subscriber_peer_id="studio",
+            publisher_peer_id="chat",
+            tenant_id="cbr",
+            callback_tool="on_evt",
+            subscriber_grant=sub_grant,
+            filters={"agent_id": "maria_clara"},
+            expires_at=sub_grant.expires_at,
+        )
+        await store.save_subscription(sub)
+        loaded = await store.get_subscription(sub.subscription_id)
+        assert loaded is not None and loaded.topic == "chat.message.*"
+        subs_found = await store.list_subscriptions(subscriber_peer_id="studio", tenant_id="cbr")
+        assert len(subs_found) == 1
+        assert await store.delete_subscription(sub.subscription_id) is True
+        assert await store.get_subscription(sub.subscription_id) is None
+
+    sqlite_store.close()
     await fake_redis.aclose()
+
+
+@pytest.mark.asyncio
+async def test_persistent_ed25519_pem_keypair(tmp_path: Any) -> None:
+    pem_file = tmp_path / "keys" / "router_ed25519.pem"
+    tm1 = BDITokenManager.from_ed25519_pem_file(pem_file, expected_audience="hub")
+    tm2 = BDITokenManager.from_ed25519_pem_file(pem_file, expected_audience="hub")
+    assert tm1.key_id == tm2.key_id
+    assert tm1.export_jwks() == tm2.export_jwks()
+
+    now = datetime.now(UTC)
+    tok = tm1.sign_grant_token(
+        grant_id="grant_persist_1",
+        issuer_peer_id="hub",
+        allowed_scopes=["bdi__router_callback"],
+        issued_at=now,
+        expires_at=now + timedelta(seconds=120),
+        correlation_id="corr_persist_1",
+    )
+    verified = await tm2.verify_token(tok, expected_audience="hub")
+    assert verified.grant_id == "grant_persist_1"
+
+
+@pytest.mark.asyncio
+async def test_router_declarative_event_subscriptions_and_fanout() -> None:
+    policy = ACLRoutePolicy(
+        {
+            "estudio-ia": {"chat": {"*"}, "dialer2go": {"*"}},
+            "chat": {"dialer2go": {"subscribe:call.completed"}},
+        }
+    )
+    router = BDIRouter(
+        "Ecosystem-Hub",
+        peer_id="ecossistema",
+        public_uri="http://hub.local/mcp",
+        policy=policy,
+    )
+    studio = FastMCPBDI("Studio", peer_id="estudio-ia", public_uri="http://studio.local/mcp")
+    chat = FastMCPBDI("Chat", peer_id="chat", public_uri="http://chat.local/mcp")
+    dialer = FastMCPBDI("Dialer", peer_id="dialer2go", public_uri="http://dialer.local/mcp")
+
+    studio_events: list[dict[str, Any]] = []
+    chat_events: list[dict[str, Any]] = []
+
+    @studio.callback_tool
+    async def on_chat_message(conversation_id: str, text: str, agent_id: str) -> dict[str, str]:
+        studio_events.append({"conv": conversation_id, "text": text, "agent": agent_id})
+        return {"handled_by": "studio"}
+
+    @studio.callback_tool
+    async def on_call_completed(call_id: str, phone: str) -> dict[str, str]:
+        studio_events.append({"call_id": call_id, "phone": phone})
+        return {"lead_opened": "true"}
+
+    @chat.callback_tool
+    async def on_crm_call_logged(call_id: str, phone: str) -> dict[str, str]:
+        chat_events.append({"call_id": call_id, "phone": phone})
+        return {"crm_logged": "true"}
+
+    async with VirtualBDIMesh(router, studio, chat, dialer) as mesh:
+        hub_tr = StreamableHttpTransport(
+            "http://hub.local/mcp",
+            httpx_client_factory=mesh.client_factory,
+        )
+        # 1. Studio subscribes to chat.message.* filtered to agent_id="maria_clara" & tenant="cbr"
+        g_studio_chat = await studio.issue_grant(
+            allowed_scopes=["on_chat_message"],
+            subject_peer_id="ecossistema",
+            ttl_seconds=600,
+            expected_output_schema={
+                "type": "object",
+                "required": ["conversation_id", "text", "agent_id"],
+                "properties": {
+                    "conversation_id": {"type": "string"},
+                    "text": {"type": "string"},
+                    "agent_id": {"type": "string"},
+                },
+            },
+        )
+        async with Client(hub_tr) as hub_client:
+            sub_res = await hub_client.call_tool(
+                "bdi__subscribe",
+                {
+                    "subscriber_peer_id": "estudio-ia",
+                    "publisher_peer_id": "chat",
+                    "topic": "message.*",
+                    "tenant_id": "cbr",
+                    "filters": {"agent_id": "maria_clara"},
+                    "subscriber_grant": g_studio_chat.model_dump(mode="json"),
+                },
+            )
+            sub_id = sub_res.data["subscription_id"]
+            assert g_studio_chat.access_token not in str(sub_res.data)
+
+            # Verify list_subscriptions never exposes access_token
+            listed = await hub_client.call_tool(
+                "bdi__list_subscriptions",
+                {"subscriber_peer_id": "estudio-ia"},
+            )
+            assert len(listed.data) == 1
+            assert g_studio_chat.access_token not in str(listed.data)
+
+            # Matching event -> delivered to Studio
+            pub1 = await hub_client.call_tool(
+                "bdi__publish_event",
+                {
+                    "publisher_peer_id": "chat",
+                    "topic": "message.created",
+                    "tenant_id": "cbr",
+                    "payload": {
+                        "conversation_id": "conv-1",
+                        "text": "Olá Maria Clara!",
+                        "agent_id": "maria_clara",
+                    },
+                    "async_delivery": False,
+                },
+            )
+            assert pub1.data["matched_subscribers"] == 1
+            assert len(studio_events) == 1
+
+            # Non-matching filter (other agent) -> skipped
+            pub2 = await hub_client.call_tool(
+                "bdi__publish_event",
+                {
+                    "publisher_peer_id": "chat",
+                    "topic": "message.created",
+                    "tenant_id": "cbr",
+                    "payload": {
+                        "conversation_id": "conv-2",
+                        "text": "Outro agente",
+                        "agent_id": "outro",
+                    },
+                    "async_delivery": False,
+                },
+            )
+            assert pub2.data["matched_subscribers"] == 0
+            assert len(studio_events) == 1
+
+            # 2. Fan-out: BOTH Studio and Chat subscribe to dialer2go call.completed!
+            g_studio_call = await studio.issue_grant(
+                allowed_scopes=["on_call_completed"],
+                subject_peer_id="ecossistema",
+                ttl_seconds=600,
+            )
+            g_chat_call = await chat.issue_grant(
+                allowed_scopes=["on_crm_call_logged"],
+                subject_peer_id="ecossistema",
+                ttl_seconds=600,
+            )
+            await hub_client.call_tool(
+                "bdi__subscribe",
+                {
+                    "subscriber_peer_id": "estudio-ia",
+                    "publisher_peer_id": "dialer2go",
+                    "topic": "call.completed",
+                    "tenant_id": "cbr",
+                    "subscriber_grant": g_studio_call.model_dump(mode="json"),
+                },
+            )
+            await hub_client.call_tool(
+                "bdi__subscribe",
+                {
+                    "subscriber_peer_id": "chat",
+                    "publisher_peer_id": "dialer2go",
+                    "topic": "call.completed",
+                    "tenant_id": "cbr",
+                    "subscriber_grant": g_chat_call.model_dump(mode="json"),
+                },
+            )
+
+            # Single publish from dialer2go fans out to BOTH Studio and Chat!
+            fanout = await hub_client.call_tool(
+                "bdi__publish_event",
+                {
+                    "publisher_peer_id": "dialer2go",
+                    "topic": "call.completed",
+                    "tenant_id": "cbr",
+                    "payload": {"call_id": "CALL-99", "phone": "5511999999999"},
+                    "async_delivery": False,
+                },
+            )
+            assert fanout.data["matched_subscribers"] == 2
+            assert chat_events == [{"call_id": "CALL-99", "phone": "5511999999999"}]
+            assert studio_events[-1] == {"call_id": "CALL-99", "phone": "5511999999999"}
+
+            # Unsubscribe works
+            unsub = await hub_client.call_tool("bdi__unsubscribe", {"subscription_id": sub_id})
+            assert unsub.data["status"] == "unsubscribed"
