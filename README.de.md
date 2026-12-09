@@ -135,6 +135,34 @@ asyncio.run(demo())
 
 ---
 
+## 🤖 Markdown-Blueprint für KI-Agenten (Installation, Implementierung & Dokumentation)
+
+Dieses Repository enthält [`AGENTS.md`](./AGENTS.md), [`skills/fastmcp-bdi/SKILL.md`](./skills/fastmcp-bdi/SKILL.md), [`llms.txt`](./llms.txt) und [`llms-full.txt`](./llms-full.txt). Kopieren Sie den folgenden Markdown-Block direkt in Ihren KI-Coding-Agenten (Antigravity, Claude Code, Cursor, Copilot, Codex):
+
+````markdown
+# KI-Agenten-Anweisungen — FastMCP-BDI (`mcp-bdi/1.0`)
+Vollständiger Kontext: https://nexNation.github.io/FastMCP-BDI/llms-full.txt | Regeln: AGENTS.md
+
+1. INSTALLATION:
+   - Standard: `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Mit verteiltem Redis-TTL-Store: `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Optionaler Agent-Skill: `skills/fastmcp-bdi/SKILL.md` nach `~/.agents/skills/fastmcp-bdi/SKILL.md` kopieren.
+
+2. IMPLEMENTIERUNG:
+   - `FastMCPBDI(name, peer_id=..., public_uri=...)` verwenden (keine eigenen REST-Webhooks bauen).
+   - Callback-Zieltools mit `@peer.callback_tool` dekorieren.
+   - Grants beim Aufruf über `await caller.issue_grant(allowed_scopes=[...], ttl_seconds=..., single_use=True, expected_output_schema={...})` ausstellen.
+   - Grant im Worker speichern (`await worker.register_inbound_grant(grant)`) und Initiative asynchron umkehren (`await worker.initiate_reverse_call(grant_id, tool_name, payload)`).
+   - Für Multi-Peer-/NAT-Topologien `BDIRouter` + `ACLRoutePolicy` + `RedisGrantStore` und `bdi__router_callback` nutzen.
+   - In-Memory über Streamable HTTP mit `VirtualBDIMesh` (`fastmcp_bdi.testing`) testen.
+
+3. DOKUMENTATION:
+   - `peer_id`, `/.well-known/mcp-bdi.json`, `@peer.callback_tool`-Verträge, `expected_output_schema` und `ACLRoutePolicy` dokumentieren.
+   - Alle 4 Sprachen (EN, PT-BR, ES, DE) synchron halten und mit `uv run pytest -v && uv run mkdocs build --strict` prüfen.
+````
+
+---
+
 ## 📜 Dokumentation & Lizenz
 
 - **Vollständige Dokumentation (EN / PT / ES / DE):** [https://nexNation.github.io/FastMCP-BDI/de/](https://nexNation.github.io/FastMCP-BDI/de/)

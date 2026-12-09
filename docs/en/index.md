@@ -60,3 +60,19 @@ Because `FastMCP-BDI` relies strictly on **JSON Schema contracts** and **OAuth/J
 - **Deterministic ↔ Deterministic:** An Omnichannel Chat Gateway dispatches a batch invoice job and receives the generated PDF asynchronously without hardcoded webhook endpoints.
 - **AI Agent ↔ Deterministic:** A low-latency Voice Telephony Agent triggers an ERP job and gets notified mid-call (or triggers an outbound callback call if the phone call ended within the grant TTL).
 - **AI Agent ↔ AI Agent:** Multiple specialized agents collaborate through `BDIRouter` with centralized ACL governance and `correlation_id` audit trails.
+
+---
+
+## 🤖 AI Agent Markdown Blueprint (Overview & Project Bootstrap)
+
+Copy and paste this Markdown block into your AI coding agent to bootstrap `FastMCP-BDI` in any service or agent repository:
+
+````markdown
+# AI Task: Bootstrap FastMCP-BDI (`mcp-bdi/1.0`)
+Full LLM Reference: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+- Install: `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+- Replace passive MCP server or legacy webhook Glue with `FastMCPBDI(name, peer_id=..., public_uri=...)`.
+- Use `@peer.callback_tool` for async callback receivers, `issue_grant()` at consumption time, and `initiate_reverse_call()` when jobs complete.
+- Document peer IDs, `/.well-known/mcp-bdi.json` endpoints, and JSON Schema return contracts in the project README and `AGENTS.md`.
+````

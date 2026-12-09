@@ -60,3 +60,19 @@ Al basarse exclusivamente en **contratos JSON Schema** y **concesiones OAuth/JWT
 - **Determinista ↔ Determinista:** Un Gateway de Chat Omnicanal dispara un trabajo de facturación por lotes y recibe el PDF de forma asíncrona sin registrar webhooks estáticos.
 - **Agente de IA ↔ Determinista:** Un Agente Telefónico de Voz activa un proceso ERP y recibe un aviso durante la llamada (o lanza una llamada saliente si la conversación terminó dentro del TTL).
 - **Agente de IA ↔ Agente de IA:** Agentes especializados colaboran mediante `BDIRouter` con gobernanza ACL centralizada y trazabilidad `correlation_id`.
+
+---
+
+## 🤖 Plantilla Markdown para IAs (Resumen y Bootstrap)
+
+Copia y pega este bloque Markdown en tu agente de IA para iniciar `FastMCP-BDI` en cualquier proyecto:
+
+````markdown
+# Tarea para IA: Bootstrap FastMCP-BDI (`mcp-bdi/1.0`)
+Referencia completa para LLMs: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+- Instalación: `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+- Reemplaza servidores MCP pasivos o webhooks improvisados por `FastMCPBDI(name, peer_id=..., public_uri=...)`.
+- Usa `@peer.callback_tool` para callbacks asíncronos, `issue_grant()` en el consumo e `initiate_reverse_call()` al finalizar tareas.
+- Documenta `peer_id`, endpoints `/.well-known/mcp-bdi.json` y contratos JSON Schema en `README.md` y `AGENTS.md`.
+````

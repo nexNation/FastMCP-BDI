@@ -41,3 +41,21 @@ Para evitar la vulnerabilidad **Confused Deputy**:
 - `InitiativeGrant.max_depth` vale **`0`** por defecto (solo retorno directo).
 - Llamar a `subdelegate_grant()` cuando `current_depth >= max_depth` lanza `DepthExceededError` (`-32006 BDI_DEPTH_EXCEEDED`).
 - Cuando `max_depth > 0`, `subdelegate_grant()` exige que los alcances hijos sean subconjunto estricto del padre y que `expires_at` no supere al padre.
+
+---
+
+## 🤖 Plantilla Markdown para IAs (Auditoría e Implementación Zero-Trust)
+
+````markdown
+# Tarea para IA: Aplicar Seguridad Zero-Trust en FastMCP-BDI
+Contexto: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+1. INSTALACIÓN:
+   Instala `fastmcp-bdi` (`pyjwt[crypto]` incluido) con `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`.
+2. REGLAS DE SEGURIDAD:
+   - Prefiere claves asimétricas `BDITokenManager.with_generated_ed25519()` (o `jwks_url` externo); si usas `HS256`, exige secretos >= 32 bytes.
+   - Nunca emitas `allowed_scopes=["*"]` en producción; enumera los nombres exactos de `@peer.callback_tool`.
+   - Activa `single_use=True` para trabajos únicos y mantén `max_depth=0` salvo que `subdelegate_grant()` sea explícitamente necesario.
+3. DOCUMENTACIÓN DE SEGURIDAD:
+   - Documenta `/.well-known/jwks.json`, políticas de TTL, revocación (`revoke_issued_grant`) y límites `max_depth`.
+````

@@ -67,3 +67,21 @@ router = BDIRouter(
 |---|---|---|
 | `MemoryGrantStore` | Desenvolvimento local, testes unitários, serviço single-process | `asyncio.Lock` com limpeza automática de itens expirados |
 | `RedisGrantStore` | Clusters multi-worker e instâncias distribuídas do `BDIRouter` | `SET ... EX <ttl>` nativo do Redis + consumo atômico `SET NX` |
+
+---
+
+## 🤖 Blueprint em Markdown para IAs (`BDIRouter` e Arquitetura Multi-Nó)
+
+````markdown
+# Tarefa para IA: Arquitetar e Implementar um Roteador BDIRouter
+Contexto: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+1. INSTALAÇÃO:
+   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. IMPLEMENTAÇÃO:
+   - Instancie `BDIRouter(name, peer_id=..., public_uri=..., store=RedisGrantStore.from_url(...), policy=ACLRoutePolicy({...}))`.
+   - Registre cada nó especialista com `await router.register_peer(peer_id=..., mcp_endpoint=..., capabilities=[...])`.
+   - Delegue tarefas longas com `await router.delegate(..., async_dispatch=True)` e garanta que os workers chamem `bdi__router_callback` usando o `grant_id` recebido.
+3. DOCUMENTAÇÃO:
+   - Inclua diagrama Mermaid Hub-and-Spoke, matriz completa `ACLRoutePolicy` e trilha `correlation_id` na documentação Markdown da arquitetura.
+````

@@ -41,3 +41,21 @@ Zum Schutz vor **Confused-Deputy**-Angriffen:
 - `InitiativeGrant.max_depth` ist standardmäßig **`0`** (nur direkter Rückruf).
 - Ein Aufruf von `subdelegate_grant()` bei `current_depth >= max_depth` wirft `DepthExceededError` (`-32006 BDI_DEPTH_EXCEEDED`).
 - Bei `max_depth > 0` erzwingt `subdelegate_grant()` eine echte Teilmenge der erlaubten Scopes sowie `expires_at <= parent.expires_at`.
+
+---
+
+## 🤖 Markdown-Blueprint für KI-Agenten (Zero-Trust-Sicherheitsprüfung & Umsetzung)
+
+````markdown
+# KI-Aufgabe: Zero-Trust-Sicherheit in FastMCP-BDI durchsetzen
+Kontext: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+1. INSTALLATION:
+   `fastmcp-bdi` (inkl. `pyjwt[crypto]`) per `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"` installieren.
+2. SICHERHEITSREGELN:
+   - Asymmetrisches `BDITokenManager.with_generated_ed25519()` (oder externe `jwks_url`) bevorzugen; bei `HS256` mindestens 32 Byte Schlüssellänge erzwingen.
+   - Niemals `allowed_scopes=["*"]` in Produktion vergeben; exakte `@peer.callback_tool`-Namen angeben.
+   - `single_use=True` für Einmal-Jobs aktivieren und `max_depth=0` belassen, sofern kein `subdelegate_grant()` nötig ist.
+3. SICHERHEITSDOKUMENTATION:
+   - `/.well-known/jwks.json`, TTL-Richtlinien, Widerruf (`revoke_issued_grant`) und `max_depth`-Grenzen in Markdown dokumentieren.
+````

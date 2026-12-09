@@ -113,3 +113,22 @@ Automatisch bereitgestellte Discovery-Endpunkte:
 
 - `GET http://localhost:8000/.well-known/mcp-bdi.json` → `PeerCard`-Metadaten
 - `GET http://localhost:8000/.well-known/jwks.json` → Öffentliche `Ed25519`- / `RSA`-JWKS-Schlüssel
+
+---
+
+## 🤖 Markdown-Blueprint für KI-Agenten (Installation & Knoten-Implementierung)
+
+````markdown
+# KI-Aufgabe: FastMCPBDI-Knoten installieren & implementieren
+Kontext: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+1. INSTALLATION:
+   - `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Bei verteilten Multi-Worker-Deployments das Extra `[redis]` ergänzen.
+2. IMPLEMENTIERUNG:
+   - `FastMCPBDI` instanziieren (kompatibel mit FastMCP 4.2+).
+   - Callback-Tools mit `@peer.callback_tool` markieren und Rückgaben per `expected_output_schema` in `await caller.issue_grant(...)` absichern.
+   - Mit `VirtualBDIMesh` (`from fastmcp_bdi.testing import VirtualBDIMesh`) testen und `uv run pytest -v` ausführen.
+3. DOKUMENTATION:
+   - Installationsbefehle, ASGI-Start (`peer.http_app(path="/mcp")`) und Callback-Schemas in Markdown dokumentieren.
+````

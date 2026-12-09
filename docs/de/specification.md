@@ -69,3 +69,21 @@ X-BDI-Caller-Peer-ID: <caller_peer_id>
 | `-32007` | `BDI_CONTRACT_VIOLATION` | Argumente verletzen `expected_output_schema`. |
 | `-32008` | `BDI_ROUTE_FORBIDDEN` | `BDIRouter`-Richtlinie hat die Route verweigert. |
 | `-32009` | `BDI_PEER_NOT_FOUND` | Ziel-`peer_id` ist nicht im `BDIRouter` registriert. |
+
+---
+
+## 🤖 Markdown-Blueprint für KI-Agenten (RFC-0001-Protokollkonformität)
+
+````markdown
+# KI-Aufgabe: `mcp-bdi/1.0`-Protokollkonformität implementieren oder prüfen
+Referenz-Schemas: https://github.com/nexNation/FastMCP-BDI/tree/main/spec/schemas
+
+1. REFERENZINSTALLATION (Python):
+   `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. PROTOKOLLKONFORMITÄT:
+   - `PeerCard` (`/.well-known/mcp-bdi.json`), `InitiativeGrant` und `capabilities.experimental["mcp.bdi"]` gegen Draft-2020-12-JSON-Schemas validieren.
+   - `Authorization: Bearer <token>`, `X-BDI-Grant-ID`, `X-BDI-Correlation-ID` und `X-BDI-Caller-Peer-ID` senden und prüfen.
+   - Standardisierte JSON-RPC-Fehlercodes `-32001` bis `-32009` zurückgeben.
+3. DOKUMENTATION:
+   - JSON-Schemas, `llms-full.txt` und Spezifikationen in allen 4 Sprachen (`EN`, `PT`, `ES`, `DE`) synchron halten.
+````

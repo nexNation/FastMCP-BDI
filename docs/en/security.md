@@ -57,3 +57,21 @@ To prevent the classic **Confused Deputy** vulnerability (where Peer A grants ca
   - `child.current_depth == parent.current_depth + 1`
   - `set(child.allowed_scopes) <= set(parent.allowed_scopes)` (no privilege escalation)
   - `child.expires_at <= parent.expires_at` (no TTL extension)
+
+---
+
+## 🤖 AI Agent Markdown Blueprint (Zero-Trust Security Audit & Implementation)
+
+````markdown
+# AI Task: Enforce FastMCP-BDI Zero-Trust Security
+Context: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+1. INSTALLATION:
+   Ensure `fastmcp-bdi` (`pyjwt[crypto]` included) is installed via `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`.
+2. SECURITY IMPLEMENTATION RULES:
+   - Prefer asymmetric `BDITokenManager.with_generated_ed25519()` (or external `jwks_url`) over shared secrets; if using `HS256`, enforce >= 32-byte secrets.
+   - Never issue `allowed_scopes=["*"]` in production; enumerate exact `@peer.callback_tool` names.
+   - Set `single_use=True` for one-shot callbacks and keep `max_depth=0` unless multi-hop `subdelegate_grant()` is explicitly required.
+3. SECURITY DOCUMENTATION:
+   - Document `/.well-known/jwks.json`, TTL policies, revocation triggers (`revoke_issued_grant`), and `max_depth` limits in your security Markdown docs.
+````

@@ -77,3 +77,21 @@ Nós BDI podem trocar metadados (e opcionalmente um `InitiativeGrant` inline) no
 | `-32007` | `BDI_CONTRACT_VIOLATION` | Argumentos violaram `expected_output_schema`. |
 | `-32008` | `BDI_ROUTE_FORBIDDEN` | Política do `BDIRouter` negou a rota solicitada. |
 | `-32009` | `BDI_PEER_NOT_FOUND` | O `peer_id` de destino não está registrado no `BDIRouter`. |
+
+---
+
+## 🤖 Blueprint em Markdown para IAs (Conformidade com RFC-0001)
+
+````markdown
+# Tarefa para IA: Implementar ou Auditar Conformidade `mcp-bdi/1.0`
+Schemas de Referência: https://github.com/nexNation/FastMCP-BDI/tree/main/spec/schemas
+
+1. INSTALAÇÃO DE REFERÊNCIA (Python):
+   `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. CONFORMIDADE DE PROTOCOLO:
+   - Valide `PeerCard` (`/.well-known/mcp-bdi.json`), `InitiativeGrant` e `capabilities.experimental["mcp.bdi"]` contra os JSON Schemas Draft 2020-12.
+   - Envie e valide `Authorization: Bearer <token>`, `X-BDI-Grant-ID`, `X-BDI-Correlation-ID` e `X-BDI-Caller-Peer-ID`.
+   - Retorne os códigos JSON-RPC padronizados `-32001` a `-32009` em violações de escopo, TTL, rota ou contrato.
+3. DOCUMENTAÇÃO:
+   - Mantenha exemplos, JSON Schemas, `llms-full.txt` e páginas nos 4 idiomas (`EN`, `PT`, `ES`, `DE`) estritamente sincronizados.
+````

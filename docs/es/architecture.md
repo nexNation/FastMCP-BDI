@@ -54,3 +54,21 @@ router = BDIRouter(
     policy=policy,
 )
 ```
+
+---
+
+## 🤖 Plantilla Markdown para IAs (`BDIRouter` y Arquitectura Multinodo)
+
+````markdown
+# Tarea para IA: Arquitectar e Implementar un Router BDIRouter
+Contexto: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+1. INSTALACIÓN:
+   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. IMPLEMENTACIÓN:
+   - Instancia `BDIRouter(name, peer_id=..., public_uri=..., store=RedisGrantStore.from_url(...), policy=ACLRoutePolicy({...}))`.
+   - Registra cada nodo especialista con `await router.register_peer(peer_id=..., mcp_endpoint=..., capabilities=[...])`.
+   - Delega tareas largas con `await router.delegate(..., async_dispatch=True)` y haz que los workers invoquen `bdi__router_callback` usando su `grant_id`.
+3. DOCUMENTACIÓN:
+   - Incluye diagrama Mermaid Hub-and-Spoke, matriz completa `ACLRoutePolicy` y trazabilidad `correlation_id` en la documentación Markdown.
+````

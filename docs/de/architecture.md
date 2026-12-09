@@ -54,3 +54,21 @@ router = BDIRouter(
     policy=policy,
 )
 ```
+
+---
+
+## 🤖 Markdown-Blueprint für KI-Agenten (`BDIRouter` & Multi-Knoten-Architektur)
+
+````markdown
+# KI-Aufgabe: BDIRouter Session Broker entwerfen & implementieren
+Kontext: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+1. INSTALLATION:
+   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. IMPLEMENTIERUNG:
+   - `BDIRouter(name, peer_id=..., public_uri=..., store=RedisGrantStore.from_url(...), policy=ACLRoutePolicy({...}))` erstellen.
+   - Spezialknoten über `await router.register_peer(peer_id=..., mcp_endpoint=..., capabilities=[...])` registrieren.
+   - Langläufer per `await router.delegate(..., async_dispatch=True)` delegieren; Worker rufen `bdi__router_callback` mit ihrer `grant_id` auf.
+3. DOKUMENTATION:
+   - Mermaid-Hub-and-Spoke-Diagramm, vollständige `ACLRoutePolicy`-Matrix und `correlation_id`-Auditfelder in den Architektur-Markdown-Dokumenten pflegen.
+````

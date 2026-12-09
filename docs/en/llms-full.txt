@@ -1,0 +1,109 @@
+# FastMCP-BDI (`mcp-bdi/1.0`) — Full LLM Context (`llms-full.txt`)
+
+Repository: https://github.com/nexNation/FastMCP-BDI
+Docs: https://nexNation.github.io/FastMCP-BDI/
+License: Apache-2.0
+Requires: Python >= 3.11, fastmcp >= 4.2.7
+
+---
+
+## 1. Executive Summary for AI Agents
+
+Standard MCP supports bidirectional JSON-RPC messages *inside an active session*, but only the client can initiate a session (`initialize`).
+`fastmcp-bdi` solves **Session Initiative Symmetry** by extending official `FastMCP` 4.2+:
+
+1. Caller mints an `InitiativeGrant` (`await caller.issue_grant(...)`) with a signed JWT (`EdDSA` Ed25519 by default), `callback_uri`, `allowed_scopes`, `expires_at` (TTL), `max_depth`, `single_use`, and optional `expected_output_schema` (Draft 2020-12 JSON Schema).
+2. Worker registers the grant (`await worker.register_inbound_grant(grant)` or MCP tool `bdi__register_grant` or inline `initialize` under `capabilities.experimental["mcp.bdi"]`) and returns an immediate ACK, closing the synchronous session.
+3. Seconds or hours later, the worker assumes initiative (`await worker.initiate_reverse_call(grant_id, target_tool, arguments)`), opening an authenticated Streamable HTTP MCP session back to `callback_uri`.
+4. `BDIScopeGuardMiddleware` on the receiver verifies the JWT, enforces `aud` and revocation, dynamically filters `tools/list` to ONLY `allowed_scopes`, validates `expected_output_schema`, and atomically consumes `single_use` grants.
+5. For multi-node topologies, `BDIRouter` acts as a domain-agnostic Hub-and-Spoke Session Broker with `ACLRoutePolicy`, minting **Proxy Grants** that isolate caller internal URLs/NAT and translating pace via `async_dispatch=True`.
+
+---
+
+## 2. Installation Commands
+
+```bash
+# Install via uv
+uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"
+
+# Install with Redis distributed store
+uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"
+```
+
+---
+
+## 3. Public Python API Reference (`fastmcp_bdi`)
+
+### `FastMCPBDI(FastMCP)`
+```python
+FastMCPBDI(
+    name: str,
+    *,
+    peer_id: str,
+    public_uri: str,                       # e.g. "https://omni.internal/mcp"
+    store: GrantStore | None = None,       # Defaults to MemoryGrantStore()
+    token_manager: BDITokenManager | None = None,  # Defaults to Ed25519 BDITokenManager
+    require_auth: bool = False,
+    httpx_client_factory: Callable[..., Any] | None = None,
+    **fastmcp_kwargs,
+)
+```
+Key methods & decorators:
+- `@peer.callback_tool`: Marks an MCP tool as an authorized reverse callback target and lists it in `GET /.well-known/mcp-bdi.json`.
+- `await peer.issue_grant(allowed_scopes, *, subject_peer_id=None, ttl_seconds=3600, correlation_id=None, max_depth=0, single_use=False, expected_output_schema=None, callback_uri=None, metadata=None) -> InitiativeGrant`
+- `await peer.register_inbound_grant(grant: InitiativeGrant | dict) -> InitiativeGrant`
+- `await peer.initiate_reverse_call(grant_id: str, target_tool: str, arguments: dict | None = None, *, unwrap: bool = True) -> Any`
+- `await peer.subdelegate_grant(parent_grant_id: str, *, subject_peer_id=None, allowed_scopes=None, ttl_seconds=None, token_issuer=None) -> InitiativeGrant`
+- `await peer.revoke_issued_grant(grant_id: str, *, remote_peer_uri: str | None = None) -> bool`
+- `peer.http_app(path="/mcp")`: Returns Starlette ASGI app including `/.well-known/mcp-bdi.json` and `/.well-known/jwks.json`.
+
+### `BDIRouter(FastMCPBDI)`
+```python
+BDIRouter(
+    name: str = "BDI-Session-Router",
+    *,
+    peer_id: str = "bdi-router",
+    public_uri: str,
+    store: GrantStore | None = None,
+    token_manager: BDITokenManager | None = None,
+    policy: RoutePolicy | None = None,     # AllowAllRoutePolicy() or ACLRoutePolicy({...})
+    require_auth: bool = False,
+)
+```
+Key methods:
+- `await router.register_peer(*, peer_id: str, mcp_endpoint: str, name: str | None = None, capabilities: list[str] | None = None, metadata: dict | None = None) -> RegisteredPeer`
+- `await router.delegate(*, caller_peer_id: str, target_peer_id: str, target_tool: str, caller_grant: InitiativeGrant | dict, arguments: dict | None = None, default_callback_tool: str | None = None, inject_grant_id_param: str | None = "grant_id", async_dispatch: bool = True) -> dict`
+- `await router.relay_reverse_callback(*, proxy_grant_id: str, payload: dict, callback_tool: str | None = None) -> dict`
+- `await router.revoke_route(proxy_grant_id: str) -> bool`
+
+### Stores & Security
+- `MemoryGrantStore()`: Async lock-safe in-memory store with automatic TTL cleanup.
+- `RedisGrantStore.from_url("redis://localhost:6379/0", key_prefix="fastmcp_bdi")`: Native Redis `EXPIRE` TTL + atomic `SET NX` single-use lock.
+- `BDITokenManager.with_generated_ed25519(expected_audience=...)`
+- `BDITokenManager.with_shared_secret(secret_min_32_bytes, expected_audience=...)`
+- `BDITokenManager(jwks_url="https://idp.internal/.well-known/jwks.json", expected_audience=...)`
+- `VirtualBDIMesh(*peers)` (`from fastmcp_bdi.testing import VirtualBDIMesh`): Zero-port in-memory multi-host Streamable HTTP ASGI test harness.
+
+---
+
+## 4. Standardized JSON-RPC Error Codes
+
+- `-32001` `BDI_INVALID_TOKEN`: Invalid/missing JWT signature or `aud` mismatch.
+- `-32002` `BDI_GRANT_EXPIRED`: Grant TTL expired.
+- `-32003` `BDI_SCOPE_FORBIDDEN`: Tool not in `allowed_scopes`.
+- `-32004` `BDI_GRANT_REVOKED`: Grant revoked early or `single_use` already consumed.
+- `-32005` `BDI_GRANT_NOT_FOUND`: Unknown `grant_id`.
+- `-32006` `BDI_DEPTH_EXCEEDED`: Sub-delegation exceeded `max_depth`.
+- `-32007` `BDI_CONTRACT_VIOLATION`: Payload failed `expected_output_schema`.
+- `-32008` `BDI_ROUTE_FORBIDDEN`: `BDIRouter` policy denied route.
+- `-32009` `BDI_PEER_NOT_FOUND`: Target peer unregistered in `BDIRouter`.
+
+---
+
+## 5. AI Documentation Synchronization Contract
+
+When modifying or documenting this project, AI agents MUST maintain parity across:
+- `spec/RFC-0001-BDI-v1.md` & `spec/schemas/*.schema.json`
+- `README.md` (EN), `README.pt-BR.md` (PT), `README.es.md` (ES), `README.de.md` (DE)
+- `docs/{en,pt,es,de}/{index,quickstart,architecture,security,specification,ai-agents}.md`
+- Validate with: `uv run ruff check src tests examples && uv run pytest -v && uv run mkdocs build --strict`

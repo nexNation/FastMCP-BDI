@@ -135,6 +135,34 @@ asyncio.run(demo())
 
 ---
 
+## 🤖 Plantilla Markdown para IAs (Instalación, Implementación y Documentación)
+
+Este repositorio incluye [`AGENTS.md`](./AGENTS.md), [`skills/fastmcp-bdi/SKILL.md`](./skills/fastmcp-bdi/SKILL.md), [`llms.txt`](./llms.txt) y [`llms-full.txt`](./llms-full.txt). Copia y pega este bloque Markdown en cualquier agente de IA (Antigravity, Claude Code, Cursor, Copilot, Codex):
+
+````markdown
+# Instrucciones para Agente de IA — FastMCP-BDI (`mcp-bdi/1.0`)
+Contexto completo: https://nexNation.github.io/FastMCP-BDI/llms-full.txt | Reglas: AGENTS.md
+
+1. INSTALACIÓN:
+   - Estándar: `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Con Redis distribuido: `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Skill opcional: copia `skills/fastmcp-bdi/SKILL.md` en `~/.agents/skills/fastmcp-bdi/SKILL.md`.
+
+2. IMPLEMENTACIÓN:
+   - Usa `FastMCPBDI(name, peer_id=..., public_uri=...)` (nunca construyas webhooks REST ad-hoc).
+   - Decora las herramientas receptoras de retorno con `@peer.callback_tool`.
+   - Emite concesiones en el consumo con `await caller.issue_grant(allowed_scopes=[...], ttl_seconds=..., single_use=True, expected_output_schema={...})`.
+   - Registra el grant en el worker (`await worker.register_inbound_grant(grant)`) e invierte la iniciativa (`await worker.initiate_reverse_call(grant_id, tool_name, payload)`).
+   - Para mallas multinodo o tras NAT, usa `BDIRouter` + `ACLRoutePolicy` + `RedisGrantStore` invocando `bdi__router_callback`.
+   - Prueba en memoria con `VirtualBDIMesh` (`fastmcp_bdi.testing`).
+
+3. DOCUMENTACIÓN:
+   - Documenta `peer_id`, `/.well-known/mcp-bdi.json`, contratos `@peer.callback_tool`, `expected_output_schema` y matriz `ACLRoutePolicy`.
+   - Mantén paridad en los 4 idiomas (EN, PT-BR, ES, DE) y valida con `uv run pytest -v && uv run mkdocs build --strict`.
+````
+
+---
+
 ## 📜 Documentación y Licencia
 
 - **Documentación Completa (EN / PT / ES / DE):** [https://nexNation.github.io/FastMCP-BDI/es/](https://nexNation.github.io/FastMCP-BDI/es/)

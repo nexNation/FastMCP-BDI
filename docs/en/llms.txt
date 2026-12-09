@@ -1,0 +1,31 @@
+# FastMCP-BDI (mcp-bdi/1.0)
+
+> Bidirectional Initiative Protocol extension for FastMCP 4.2+: symmetric session initiation, consumption-time OAuth/JWT reverse session grants with TTL and JSON Schema contracts, zero-trust dynamic tool filtering, and domain-agnostic multi-peer routing (`BDIRouter`). Works identically for AI agents and 100% deterministic systems.
+
+## AI & Agent Entrypoints
+
+- [AGENTS.md](https://github.com/nexNation/FastMCP-BDI/blob/main/AGENTS.md): Complete AI installation, implementation, testing, security, and 4-language documentation rules.
+- [Agent Skill (SKILL.md)](https://github.com/nexNation/FastMCP-BDI/blob/main/skills/fastmcp-bdi/SKILL.md): Drop-in `SKILL.md` for Antigravity, Claude Code, and Cursor agents.
+- [Full Consolidated LLM Context (llms-full.txt)](https://nexNation.github.io/FastMCP-BDI/llms-full.txt): Single-file complete technical reference and code blueprints.
+
+## Documentation (English — Default)
+
+- [Overview](https://nexNation.github.io/FastMCP-BDI/): Problem statement, comparison table, and symmetric initiative flow.
+- [Quickstart](https://nexNation.github.io/FastMCP-BDI/quickstart/): Installation, first P2P nodes, ASGI production setup, and `VirtualBDIMesh` testing.
+- [Architecture & Router](https://nexNation.github.io/FastMCP-BDI/architecture/): 4 core primitives, `BDIRouter` Hub-and-Spoke NAT isolation, `ACLRoutePolicy`, and Memory/Redis stores.
+- [Zero-Trust Security](https://nexNation.github.io/FastMCP-BDI/security/): `BDITokenManager` (Ed25519/RS256/HS256/JWKS), `BDIScopeGuardMiddleware`, `single_use`, and `max_depth` anti-transitivity.
+- [Protocol Specification (RFC-0001)](https://nexNation.github.io/FastMCP-BDI/specification/): Wire schemas, HTTP headers, handshake extension, and JSON-RPC error codes (`-32001`..`-32009`).
+- [AI Agents Guide](https://nexNation.github.io/FastMCP-BDI/ai-agents/): Prompts, markdown blueprints, and workflows for AI-driven installation, implementation, and documentation.
+
+## Multilingual Documentation
+
+- [Português (BR)](https://nexNation.github.io/FastMCP-BDI/pt/)
+- [Español](https://nexNation.github.io/FastMCP-BDI/es/)
+- [Deutsch](https://nexNation.github.io/FastMCP-BDI/de/)
+
+## Reference Source Files
+
+- [RFC-0001 Specification](https://github.com/nexNation/FastMCP-BDI/blob/main/spec/RFC-0001-BDI-v1.md)
+- [Core Peer (`FastMCPBDI`)](https://github.com/nexNation/FastMCP-BDI/blob/main/src/fastmcp_bdi/peer.py)
+- [Agnostic Router (`BDIRouter`)](https://github.com/nexNation/FastMCP-BDI/blob/main/src/fastmcp_bdi/router/broker.py)
+- [OAuth Scope Guard Middleware](https://github.com/nexNation/FastMCP-BDI/blob/main/src/fastmcp_bdi/security/oauth_guard.py)

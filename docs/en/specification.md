@@ -111,3 +111,21 @@ BDI peers MAY exchange capabilities (and optionally an inline `InitiativeGrant`)
 | `-32007` | `BDI_CONTRACT_VIOLATION` | Arguments violated `expected_output_schema`. |
 | `-32008` | `BDI_ROUTE_FORBIDDEN` | `BDIRouter` policy denied the requested route. |
 | `-32009` | `BDI_PEER_NOT_FOUND` | Target `peer_id` is not registered in `BDIRouter`. |
+
+---
+
+## 🤖 AI Agent Markdown Blueprint (RFC-0001 Protocol Conformance)
+
+````markdown
+# AI Task: Implement or Verify `mcp-bdi/1.0` Protocol Conformance
+Reference Schemas: https://github.com/nexNation/FastMCP-BDI/tree/main/spec/schemas
+
+1. REFERENCE INSTALLATION (Python):
+   `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. WIRE CONFORMANCE:
+   - Validate `PeerCard` (`/.well-known/mcp-bdi.json`), `InitiativeGrant`, and `capabilities.experimental["mcp.bdi"]` against Draft 2020-12 JSON Schemas.
+   - Emit and parse `Authorization: Bearer <token>`, `X-BDI-Grant-ID`, `X-BDI-Correlation-ID`, and `X-BDI-Caller-Peer-ID`.
+   - Return standardized JSON-RPC error codes `-32001` through `-32009` on policy, TTL, scope, or contract failures.
+3. DOCUMENTATION:
+   - Keep wire examples, JSON Schemas, `llms-full.txt`, and localized Markdown specs (`EN`, `PT`, `ES`, `DE`) strictly synchronized.
+````

@@ -68,3 +68,21 @@ router = BDIRouter(
 |---|---|---|
 | `MemoryGrantStore` | Local development, unit tests, single-process services | Async `asyncio.Lock` with automatic lazy TTL purge |
 | `RedisGrantStore` | Multi-worker production nodes & `BDIRouter` clusters | Native Redis `SET ... EX <ttl>` expiration + atomic `SET NX` single-use consumption |
+
+---
+
+## 🤖 AI Agent Markdown Blueprint (`BDIRouter` & Multi-Node Architecture)
+
+````markdown
+# AI Task: Architect & Implement a BDIRouter Session Broker
+Context: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+1. INSTALLATION:
+   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. IMPLEMENTATION:
+   - Instantiate `BDIRouter(name, peer_id=..., public_uri=..., store=RedisGrantStore.from_url(...), policy=ACLRoutePolicy({...}))`.
+   - Register each specialist node via `await router.register_peer(peer_id=..., mcp_endpoint=..., capabilities=[...])`.
+   - Delegate long tasks with `await router.delegate(..., async_dispatch=True)` and ensure workers call `bdi__router_callback` using their injected `grant_id`.
+3. DOCUMENTATION:
+   - Include a Mermaid Hub-and-Spoke diagram, the complete `ACLRoutePolicy` matrix, and `correlation_id` audit fields in your architecture Markdown docs.
+````

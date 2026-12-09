@@ -60,3 +60,19 @@ Da `FastMCP-BDI` ausschließlich auf **JSON-Schema-Verträgen** und **OAuth/JWT-
 - **Deterministisch ↔ Deterministisch:** Ein Omnichannel-Chat-Gateway startet einen Abrechnungs-Batchjob und empfängt das fertige PDF asynchron ohne statisch hinterlegte Webhooks.
 - **KI-Agent ↔ Deterministisch:** Ein Telefonie-Sprachagent stößt einen ERP-Job an und erhält während des Gesprächs eine Rückmeldung (oder initiiert einen Rückruf, falls das Telefonat innerhalb der TTL bereits beendet wurde).
 - **KI-Agent ↔ KI-Agent:** Spezialisierte Agenten arbeiten über `BDIRouter` mit zentraler ACL-Governance und `correlation_id`-Audit-Trail zusammen.
+
+---
+
+## 🤖 Markdown-Blueprint für KI-Agenten (Überblick & Projekt-Bootstrap)
+
+Kopieren Sie diesen Markdown-Block in Ihren KI-Coding-Agenten, um `FastMCP-BDI` in einem Projekt einzurichten:
+
+````markdown
+# KI-Aufgabe: FastMCP-BDI (`mcp-bdi/1.0`) einrichten
+Vollständige LLM-Referenz: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+- Installation: `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+- Passive MCP-Server oder eigene Webhook-Routen durch `FastMCPBDI(name, peer_id=..., public_uri=...)` ersetzen.
+- `@peer.callback_tool` für Rückrufziele, `issue_grant()` beim Aufruf und `initiate_reverse_call()` nach Auftragsabschluss nutzen.
+- `peer_id`, `/.well-known/mcp-bdi.json`-Endpunkte und JSON-Schema-Rückgabeverträge in `README.md` und `AGENTS.md` dokumentieren.
+````

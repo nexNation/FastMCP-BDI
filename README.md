@@ -184,6 +184,34 @@ uv run python examples/studio_router_mesh.py
 
 ---
 
+## 🤖 AI-Native Installation, Implementation & Documentation Blueprint
+
+This repository ships with [`AGENTS.md`](./AGENTS.md), [`skills/fastmcp-bdi/SKILL.md`](./skills/fastmcp-bdi/SKILL.md), [`llms.txt`](./llms.txt), and [`llms-full.txt`](./llms-full.txt). Paste the Markdown block below into any AI coding agent (Antigravity, Claude Code, Cursor, Copilot, Codex) to install, implement, and document with `FastMCP-BDI`:
+
+````markdown
+# AI Agent Instructions — FastMCP-BDI (`mcp-bdi/1.0`)
+Context: https://nexNation.github.io/FastMCP-BDI/llms-full.txt | Repo rules: AGENTS.md
+
+1. INSTALLATION:
+   - Standard: `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Distributed Redis TTL: `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Optional Agent Skill: copy `skills/fastmcp-bdi/SKILL.md` to `~/.agents/skills/fastmcp-bdi/SKILL.md`.
+
+2. IMPLEMENTATION:
+   - Use `FastMCPBDI(name, peer_id=..., public_uri=...)` for symmetric nodes (never build ad-hoc REST webhooks).
+   - Mark reverse callback receivers with `@peer.callback_tool`.
+   - Issue consumption-time grants via `await caller.issue_grant(allowed_scopes=[...], ttl_seconds=..., single_use=True, expected_output_schema={...})`.
+   - Store grants on the worker (`await worker.register_inbound_grant(grant)`) and invert initiative asynchronously (`await worker.initiate_reverse_call(grant_id, tool_name, payload)`).
+   - For multi-peer / NAT-isolated meshes, use `BDIRouter` + `ACLRoutePolicy` + `RedisGrantStore`, and call `bdi__router_callback` from workers.
+   - Test in-memory over real Streamable HTTP with `VirtualBDIMesh` (`fastmcp_bdi.testing`).
+
+3. DOCUMENTATION:
+   - Document every peer's `peer_id`, `/.well-known/mcp-bdi.json` discovery URL, `@peer.callback_tool` contracts, `expected_output_schema`, and `ACLRoutePolicy` matrix.
+   - When contributing to FastMCP-BDI, keep EN, PT-BR, ES, and DE docs synchronized and validate with `uv run pytest -v && uv run mkdocs build --strict`.
+````
+
+---
+
 ## 📜 Documentation & License
 
 - **Full Multi-Language Docs (EN / PT / ES / DE):** [https://nexNation.github.io/FastMCP-BDI/](https://nexNation.github.io/FastMCP-BDI/)

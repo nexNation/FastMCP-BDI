@@ -182,6 +182,34 @@ uv run python examples/studio_router_mesh.py
 
 ---
 
+## 🤖 Blueprint em Markdown para IAs (Instalação, Implementação e Documentação)
+
+Este repositório inclui nativamente [`AGENTS.md`](./AGENTS.md), [`skills/fastmcp-bdi/SKILL.md`](./skills/fastmcp-bdi/SKILL.md), [`llms.txt`](./llms.txt) e [`llms-full.txt`](./llms-full.txt). Copie e cole o bloco Markdown abaixo em qualquer agente de IA (Antigravity, Claude Code, Cursor, Copilot, Codex) para instalar, implementar e documentar projetos com `FastMCP-BDI`:
+
+````markdown
+# Instruções para Agente de IA — FastMCP-BDI (`mcp-bdi/1.0`)
+Contexto completo: https://nexNation.github.io/FastMCP-BDI/llms-full.txt | Regras: AGENTS.md
+
+1. INSTALAÇÃO:
+   - Padrão: `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Com Redis distribuído: `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Skill opcional para o agente: copie `skills/fastmcp-bdi/SKILL.md` para `~/.agents/skills/fastmcp-bdi/SKILL.md`.
+
+2. IMPLEMENTAÇÃO:
+   - Use `FastMCPBDI(name, peer_id=..., public_uri=...)` nos nós (nunca crie webhooks REST improvisados).
+   - Marque ferramentas receptoras de retorno reverso com `@peer.callback_tool`.
+   - Emita a concessão no consumo via `await caller.issue_grant(allowed_scopes=[...], ttl_seconds=..., single_use=True, expected_output_schema={...})`.
+   - Registre no worker (`await worker.register_inbound_grant(grant)`) e inverta a iniciativa em background (`await worker.initiate_reverse_call(grant_id, tool_name, payload)`).
+   - Para topologias multi-nó ou atrás de NAT, use `BDIRouter` + `ACLRoutePolicy` + `RedisGrantStore`, acionando `bdi__router_callback` a partir dos workers.
+   - Teste em memória sobre Streamable HTTP real com `VirtualBDIMesh` (`fastmcp_bdi.testing`).
+
+3. DOCUMENTAÇÃO:
+   - Documente `peer_id`, URL `/.well-known/mcp-bdi.json`, contratos das `@peer.callback_tool`, `expected_output_schema` e matriz `ACLRoutePolicy`.
+   - Ao contribuir neste repositório, mantenha paridade nos 4 idiomas (EN, PT-BR, ES, DE) e valide com `uv run pytest -v && uv run mkdocs build --strict`.
+````
+
+---
+
 ## 📜 Documentação e Licença
 
 - **Documentação Completa (EN / PT / ES / DE):** [https://nexNation.github.io/FastMCP-BDI/pt/](https://nexNation.github.io/FastMCP-BDI/pt/)

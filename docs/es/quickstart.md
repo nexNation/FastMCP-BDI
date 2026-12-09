@@ -113,3 +113,22 @@ Endpoints públicos servidos automáticamente:
 
 - `GET http://localhost:8000/.well-known/mcp-bdi.json` → Metadatos `PeerCard`
 - `GET http://localhost:8000/.well-known/jwks.json` → Claves públicas `Ed25519` / `RSA` JWKS
+
+---
+
+## 🤖 Plantilla Markdown para IAs (Instalación e Implementación de Nodos)
+
+````markdown
+# Tarea para IA: Instalar e Implementar Nodos FastMCPBDI
+Contexto: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+1. INSTALACIÓN:
+   - `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Añade `[redis]` para despliegues multi-worker distribuidos.
+2. IMPLEMENTACIÓN:
+   - Instancia `FastMCPBDI` (compatible con FastMCP 4.2+).
+   - Registra herramientas de retorno con `@peer.callback_tool` y valida contratos mediante `expected_output_schema` en `await caller.issue_grant(...)`.
+   - Prueba en memoria con `VirtualBDIMesh` (`from fastmcp_bdi.testing import VirtualBDIMesh`) y ejecuta `uv run pytest -v`.
+3. DOCUMENTACIÓN:
+   - Documenta los pasos de instalación, el arranque ASGI (`peer.http_app(path="/mcp")`) y los esquemas de herramientas callback en Markdown.
+````

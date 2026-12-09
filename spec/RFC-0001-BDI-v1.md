@@ -112,3 +112,29 @@ Em topologias multi-nó (Hub-and-Spoke), os nós não precisam conhecer os ender
 | `-32006` | `BDI_DEPTH_EXCEEDED` | Tentativa de sub-delegação além de `max_depth`. |
 | `-32007` | `BDI_CONTRACT_VIOLATION` | Payload de retorno violou o `expected_output_schema` do Grant. |
 | `-32008` | `BDI_ROUTE_FORBIDDEN` | Política do Roteador negou a comunicação entre os pares. |
+| `-32009` | `BDI_PEER_NOT_FOUND` | O `peer_id` de destino não está registrado no Roteador. |
+
+---
+
+## 5. Diretrizes em Markdown para Implementação e Documentação por IAs
+
+Qualquer agente de IA que implemente, audite ou porte esta especificação (`mcp-bdi/1.0`) para Python, TypeScript, Go ou Rust deve seguir este blueprint:
+
+````markdown
+# AI Conformance Blueprint — RFC-0001 (`mcp-bdi/1.0`)
+Reference SDK: https://github.com/nexNation/FastMCP-BDI | Full Context: llms-full.txt
+
+1. INSTALLATION (Python Reference Implementation):
+   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+
+2. PROTOCOL IMPLEMENTATION CHECKLIST:
+   - Discovery: Serve `PeerCard` at `GET /.well-known/mcp-bdi.json` and public keys at `GET /.well-known/jwks.json`.
+   - Grant Envelope: Validate `InitiativeGrant` against `spec/schemas/initiative-grant.schema.json`.
+   - Handshake: Advertise & parse `capabilities.experimental["mcp.bdi"]` with graceful degradation when absent.
+   - Reverse Transport: Send `Authorization: Bearer <access_token>`, `X-BDI-Grant-ID`, `X-BDI-Correlation-ID`, `X-BDI-Caller-Peer-ID`.
+   - Zero-Trust Guard: Filter `tools/list` to `allowed_scopes`, enforce `single_use` atomicity, enforce `max_depth` anti-transitivity, and emit exact JSON-RPC error codes (`-32001`..`-32009`).
+
+3. DOCUMENTATION CONTRACT:
+   - Update JSON Schemas in `spec/schemas/`, `llms-full.txt`, and all 4 language docs (`EN`, `PT`, `ES`, `DE`) whenever protocol fields or error codes evolve.
+````
+

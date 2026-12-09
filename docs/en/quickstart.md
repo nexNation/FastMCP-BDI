@@ -125,3 +125,22 @@ Verify public discovery endpoints right away:
 ## 4. Zero-Port Integration Testing (`VirtualBDIMesh`)
 
 `fastmcp_bdi.testing.VirtualBDIMesh` routes real Starlette ASGI lifespans and Streamable HTTP headers in memory by hostname (`http://omni.local/mcp`, `http://router.local/mcp`), letting your `pytest` suites test multi-node reverse flows in milliseconds without opening TCP sockets.
+
+---
+
+## 🤖 AI Agent Markdown Blueprint (Installation & Peer Implementation)
+
+````markdown
+# AI Task: Install & Implement FastMCPBDI Peers
+Context: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
+
+1. INSTALLATION:
+   - `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Add `[redis]` extra when deploying multi-worker containers.
+2. IMPLEMENTATION:
+   - Subclass/instantiate `FastMCPBDI` (FastMCP 4.2+ compatible).
+   - Expose callback targets with `@peer.callback_tool` and validate return payloads via `expected_output_schema` in `await caller.issue_grant(...)`.
+   - Test with `VirtualBDIMesh` (`from fastmcp_bdi.testing import VirtualBDIMesh`) and run `uv run pytest -v`.
+3. DOCUMENTATION:
+   - Document installation steps, ASGI startup (`peer.http_app(path="/mcp")`), and callback tool schemas in Markdown for both humans and AI agents.
+````
