@@ -14,16 +14,19 @@
   <b>Deutsch</b>
   &nbsp;|&nbsp;
   <strong>📖 Dokumentation:</strong>
-  <a href="https://nexNation.github.io/FastMCP-BDI/">EN</a> ·
-  <a href="https://nexNation.github.io/FastMCP-BDI/pt/">PT</a> ·
-  <a href="https://nexNation.github.io/FastMCP-BDI/es/">ES</a> ·
-  <a href="https://nexNation.github.io/FastMCP-BDI/de/">DE</a>
+  <a href="https://nexnation.github.io/FastMCP-BDI/">EN</a> ·
+  <a href="https://nexnation.github.io/FastMCP-BDI/pt/">PT</a> ·
+  <a href="https://nexnation.github.io/FastMCP-BDI/es/">ES</a> ·
+  <a href="https://nexnation.github.io/FastMCP-BDI/de/">DE</a>
+  &nbsp;|&nbsp;
+  <strong>📂 Docs-Ordner:</strong>
+  <a href="./docs/README.md">Index</a>
 </p>
 
 [![Protocol](https://img.shields.io/badge/protocol-mcp--bdi%2F1.0-7C3AED?style=for-the-badge)](./spec/RFC-0001-BDI-v1.md)
 [![FastMCP](https://img.shields.io/badge/FastMCP-4.2%2B-0EA5E9?style=for-the-badge)](https://github.com/PrefectHQ/fastmcp)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-2563EB?style=for-the-badge&logo=python&logoColor=white)](./pyproject.toml)
-[![Security](https://img.shields.io/badge/Zero--Trust-OAuth%20%2F%20Ed25519%20JWT-10B981?style=for-the-badge)](#️-zero-trust-sicherheit-anti-confused-deputy)
+[![Security](https://img.shields.io/badge/Zero--Trust-OAuth%20%2F%20Ed25519%20JWT-10B981?style=for-the-badge)](./docs/de/security.md)
 [![License](https://img.shields.io/badge/License-Apache_2.0-F59E0B?style=for-the-badge)](./LICENSE)
 
 </div>

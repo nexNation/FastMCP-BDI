@@ -1,4 +1,6 @@
 site_name: FastMCP-BDI
+exclude_docs: |
+  README.md
 site_description: Bidirectional Initiative Protocol (mcp-bdi/1.0) for FastMCP 4.2+ — Symmetric session initiative, zero-trust OAuth/JWT grants, and agnostic multi-peer routing.
 site_url: https://nexNation.github.io/FastMCP-BDI/
 repo_url: https://github.com/nexNation/FastMCP-BDI
