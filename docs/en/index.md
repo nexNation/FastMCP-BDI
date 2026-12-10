@@ -1,6 +1,11 @@
-# FastMCP-BDI (`mcp-bdi/1.0`)
+# FastMCP-BDI (`mcp-bdi/1.0` — `v0.2.0`)
 
-**Symmetric Session Initiative, Consumption-Time Return Contracts, and Zero-Trust Multi-Peer Routing for FastMCP 4.2+.**
+**Symmetric Session Initiative, Consumption-Time Return Contracts, and Zero-Redis Stateless Multi-Peer Routing for FastMCP 4.2+.**
+
+!!! success "New in v0.2.0 — Zero-Redis Architecture & Framework Decoupling"
+    - **Stateless Sealed JWE Router (`RouteSealer` RFC 7516 `A256GCM`):** `BDIRouter(..., stateless_jwe=True)` seals caller routes inside Proxy Grant JWTs — surviving cold restarts and 50+ serverless replicas **with zero Redis and zero database required**.
+    - **`KeyValueGrantStore` (20+ Native Backends):** `KeyValueGrantStore.from_filetree("./.bdi_state")` brings **100% pure-Python disk persistence** with native TTL, plus Firestore, DynamoDB, PostgreSQL, S3, Valkey, Vault, `SQLiteGrantStore`, and `RedisGrantStore`.
+    - **Declarative Event Bus & Pure `BDIASGIMiddleware`:** Pub/Sub fan-out (`bdi__subscribe`/`bdi__publish_event`) and framework-independent pure ASGI JSON-RPC enforcement.
 
 ---
 
@@ -26,7 +31,9 @@ The **Model Context Protocol (MCP)** provides bidirectional JSON-RPC 2.0 messagi
 | Pre-flight JSON Schema return validation | ❌ | ❌ *(ad-hoc)* | ✅ **(`expected_output_schema`)** |
 | Scoped OAuth/JWT with TTL & single-use | ❌ | ❌ *(static HMAC)* | ✅ **(Ed25519 / RS256 / HS256 / JWKS)** |
 | Anti-transitivity hop limit (`max_depth`) | ❌ | ❌ | ✅ **(Prevents *Confused Deputy*)** |
-| Agnostic Broker with NAT isolation (`BDIRouter`) | ❌ | ❌ | ✅ **(Proxy Grants + Redis TTL)** |
+| Agnostic Broker with NAT isolation (`BDIRouter`) | ❌ | ❌ | ✅ **(Stateless JWE `A256GCM` — Zero Redis needed!)** |
+| Pluggable Persistence (`AsyncKeyValue` / `FileTree` / `Redis`) | ❌ | ❌ | ✅ **(100% Python `FileTree` + 20+ Cloud Stores)** |
+| Framework-independent pure ASGI guard | ❌ | ❌ | ✅ **(`BDIASGIMiddleware` + SemVer `<5.0.0`)** |
 
 ---
 

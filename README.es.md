@@ -23,13 +23,23 @@
   <a href="./docs/README.md">Índice</a>
 </p>
 
-[![Protocol](https://img.shields.io/badge/protocol-mcp--bdi%2F1.0%20(v0.2.0)-7C3AED?style=for-the-badge)](./spec/RFC-0001-BDI-v1.md)
+[![Release](https://img.shields.io/badge/release-v0.2.0-EC4899?style=for-the-badge)](https://github.com/nexNation/FastMCP-BDI/releases/tag/v0.2.0)
+[![Protocol](https://img.shields.io/badge/protocol-mcp--bdi%2F1.0-7C3AED?style=for-the-badge)](./spec/RFC-0001-BDI-v1.md)
 [![FastMCP](https://img.shields.io/badge/FastMCP-4.2%2B-0EA5E9?style=for-the-badge)](https://github.com/PrefectHQ/fastmcp)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-2563EB?style=for-the-badge&logo=python&logoColor=white)](./pyproject.toml)
 [![Security](https://img.shields.io/badge/Zero--Trust-OAuth%20%2F%20Ed25519%20JWT-10B981?style=for-the-badge)](./docs/es/security.md)
 [![License](https://img.shields.io/badge/License-Apache_2.0-F59E0B?style=for-the-badge)](./LICENSE)
 
 </div>
+
+---
+
+## ✨ Novedades de `v0.2.0` — Arquitectura Cero-Redis y Desacoplamiento
+
+- **🔐 Router *Stateless* con Sealed JWE (`RouteSealer` — RFC 7516 `A256GCM`):** `BDIRouter(..., stateless_jwe=True)` cifra la ruta original dentro del propio JWT del Proxy Grant (`bdi_jwe`), sobreviviendo a reinicios en frío y escalado *serverless* multiréplica **sin requerir Redis ni base de datos**.
+- **🗄️ `KeyValueGrantStore` (20+ Backends Nativos vía FastMCP `py-key-value-aio`):** Incluye **`KeyValueGrantStore.from_filetree("./.bdi_state")`** (persistencia en disco 100% Python puro con TTL) más soporte para Firestore, DynamoDB, PostgreSQL, S3, Valkey, Vault, `SQLiteGrantStore` y `RedisGrantStore`.
+- **📡 Bus Declarativo de Eventos (`bdi__subscribe` / `bdi__publish_event`):** Pub/Sub con *fan-out* multisuscriptor reemplazando webhooks estáticos.
+- **🛡️ `BDIASGIMiddleware` Puro:** Guardia ASGI HTTP/JSON-RPC independiente del framework (`fastmcp>=4.2.0,<5.0.0`).
 
 ---
 
@@ -146,12 +156,13 @@ asyncio.run(demo())
 Este repositorio incluye [`AGENTS.md`](./AGENTS.md), [`skills/fastmcp-bdi/SKILL.md`](./skills/fastmcp-bdi/SKILL.md), [`llms.txt`](./llms.txt) y [`llms-full.txt`](./llms-full.txt). Copia y pega este bloque Markdown en cualquier agente de IA (Antigravity, Claude Code, Cursor, Copilot, Codex):
 
 ````markdown
-# Instrucciones para Agente de IA — FastMCP-BDI (`mcp-bdi/1.0`)
+# Instrucciones para Agente de IA — FastMCP-BDI v0.2.0 (`mcp-bdi/1.0`)
 Contexto completo: https://nexNation.github.io/FastMCP-BDI/llms-full.txt | Reglas: AGENTS.md
 
 1. INSTALACIÓN:
-   - Estándar: `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
-   - Con Redis distribuido: `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Estándar Cero-Infra (incluye JWE Sealer + FileTreeStore 100% Python):
+     `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Extra opcional Redis: `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
    - Skill opcional: copia `skills/fastmcp-bdi/SKILL.md` en `~/.agents/skills/fastmcp-bdi/SKILL.md`.
 
 2. IMPLEMENTACIÓN:
@@ -159,7 +170,8 @@ Contexto completo: https://nexNation.github.io/FastMCP-BDI/llms-full.txt | Regla
    - Decora las herramientas receptoras de retorno con `@peer.callback_tool`.
    - Emite concesiones en el consumo con `await caller.issue_grant(allowed_scopes=[...], ttl_seconds=..., single_use=True, expected_output_schema={...})`.
    - Registra el grant en el worker (`await worker.register_inbound_grant(grant)`) e invierte la iniciativa (`await worker.initiate_reverse_call(grant_id, tool_name, payload)`).
-   - Para mallas multinodo o tras NAT, usa `BDIRouter` + `ACLRoutePolicy` + `RedisGrantStore` invocando `bdi__router_callback`.
+   - Para mallas multinodo o tras NAT, usa `BDIRouter(..., stateless_jwe=True, sealing_secret="...")` + `ACLRoutePolicy` (¡cero Redis obligatorio!) y opcionalmente `KeyValueGrantStore.from_filetree("./.bdi_state")`.
+   - En apps Starlette/FastAPI/MCP-SDK puras, usa `BDIASGIMiddleware`.
    - Prueba en memoria con `VirtualBDIMesh` (`fastmcp_bdi.testing`).
 
 3. DOCUMENTACIÓN:

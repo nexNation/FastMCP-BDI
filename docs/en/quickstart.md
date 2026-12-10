@@ -92,20 +92,34 @@ asyncio.run(main())
 
 ---
 
-## 3. Running in Production with Uvicorn / Starlette
+## 3. Running in Production with Uvicorn / Starlette (Zero-Redis by Default in `v0.2.0`)
 
-Because `FastMCPBDI` inherits `FastMCP.http_app()`, deploying any peer or `BDIRouter` to production uses standard ASGI:
+Because `FastMCPBDI` and `BDIRouter` inherit `FastMCP.http_app()`, deploying to production uses standard ASGI — **with zero external Redis daemon required**:
+
+- Use **`KeyValueGrantStore.from_filetree("./.bdi_state")`** for **100% pure-Python disk persistence** with native TTL (or plug any of FastMCP's 20+ `AsyncKeyValue` stores such as Firestore, DynamoDB, PostgreSQL, S3, Valkey, or `RedisGrantStore`).
+- On `BDIRouter`, `stateless_jwe=True` (default) seals `MediatedRouteRecord` inside the Proxy Grant JWT using **RFC 7516 JWE (`A256GCM`)**, surviving restarts and serverless multi-replica scaling in RAM!
 
 ```python
 import uvicorn
-from fastmcp_bdi import FastMCPBDI, RedisGrantStore
+from fastmcp_bdi import BDIRouter, FastMCPBDI, KeyValueGrantStore
 
-store = RedisGrantStore.from_url("redis://localhost:6379/0")
+# 100% pure-Python zero-daemon persistent store (or RedisGrantStore / SQLiteGrantStore)
+store = KeyValueGrantStore.from_filetree("./.bdi_state")
 
 peer = FastMCPBDI(
     "Production-Node",
     peer_id="prod-node-01",
     public_uri="https://node01.internal/mcp",
+    store=store,
+)
+
+# Or run a 100% Stateless Sealed JWE Router across serverless replicas:
+router = BDIRouter(
+    "Serverless-Router",
+    peer_id="mesh-router",
+    public_uri="https://router.internal/mcp",
+    stateless_jwe=True,
+    sealing_secret="cluster-wide-32-byte-jwe-sealing-secret",
     store=store,
 )
 
@@ -135,10 +149,12 @@ Verify public discovery endpoints right away:
 Context: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
 
 1. INSTALLATION:
-   - `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
-   - Add `[redis]` extra when deploying multi-worker containers.
+   - Zero-Infra Default (includes JWE Sealer + 100% Python FileTreeStore):
+     `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Optional `[redis]` extra only when using `RedisGrantStore`.
 2. IMPLEMENTATION:
-   - Subclass/instantiate `FastMCPBDI` (FastMCP 4.2+ compatible).
+   - Subclass/instantiate `FastMCPBDI` (or `BDIRouter(..., stateless_jwe=True)` for zero-Redis multi-node routing).
+   - Persist state locally with `KeyValueGrantStore.from_filetree("./.bdi_state")` (or any of FastMCP's 20+ `AsyncKeyValue` cloud backends).
    - Expose callback targets with `@peer.callback_tool` and validate return payloads via `expected_output_schema` in `await caller.issue_grant(...)`.
    - Test with `VirtualBDIMesh` (`from fastmcp_bdi.testing import VirtualBDIMesh`) and run `uv run pytest -v`.
 3. DOCUMENTATION:

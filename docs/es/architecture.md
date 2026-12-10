@@ -86,15 +86,15 @@ Además, `BDIRouter` incluye un **Bus Declarativo de Eventos** (`bdi__subscribe`
 ## 🤖 Plantilla Markdown para IAs (`BDIRouter` y Arquitectura Multinodo)
 
 ````markdown
-# Tarea para IA: Arquitectar e Implementar un Router BDIRouter
+# Tarea para IA: Arquitectar e Implementar un Router BDIRouter Stateless JWE Cero-Redis (v0.2.0)
 Contexto: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
 
 1. INSTALACIÓN:
-   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
 2. IMPLEMENTACIÓN:
-   - Instancia `BDIRouter(name, peer_id=..., public_uri=..., store=RedisGrantStore.from_url(...), policy=ACLRoutePolicy({...}))`.
+   - Instancia `BDIRouter(name, peer_id=..., public_uri=..., stateless_jwe=True, sealing_secret="...", store=KeyValueGrantStore.from_filetree("./.bdi_state"), policy=ACLRoutePolicy({...}))`.
    - Registra cada nodo especialista con `await router.register_peer(peer_id=..., mcp_endpoint=..., capabilities=[...])`.
-   - Delega tareas largas con `await router.delegate(..., async_dispatch=True)` y haz que los workers invoquen `bdi__router_callback` usando su `grant_id`.
+   - Delega tareas largas con `await router.delegate(..., async_dispatch=True)` y haz que los workers invoquen `bdi__router_callback` (o usa `bdi__subscribe`/`bdi__publish_event`).
 3. DOCUMENTACIÓN:
    - Incluye diagrama Mermaid Hub-and-Spoke, matriz completa `ACLRoutePolicy` y trazabilidad `correlation_id` en la documentación Markdown.
 ````

@@ -64,7 +64,15 @@ Nós BDI podem trocar metadados (e opcionalmente um `InitiativeGrant` inline) no
 
 ---
 
-## 5. Códigos de Erro JSON-RPC Padronizados
+## 5. Tools Reservadas do Roteador e Barramento de Eventos (`v0.2.0`)
+
+- `bdi__register_grant`, `bdi__revoke_grant`, `bdi__grant_status` (Nó `FastMCPBDI`)
+- `bdi__register_peer`, `bdi__list_peers`, `bdi__delegate` *(emite Proxy Grants selados via RFC 7516 `A256GCM` claim `bdi_jwe` quando `stateless_jwe=True`)*, `bdi__router_callback`, `bdi__revoke_route`
+- `bdi__subscribe`, `bdi__unsubscribe`, `bdi__list_subscriptions`, `bdi__publish_event` (Barramento Declarativo Pub/Sub)
+
+---
+
+## 6. Códigos de Erro JSON-RPC Padronizados
 
 | Código | Tipo de Erro | Significado |
 |---|---|---|

@@ -88,18 +88,29 @@ asyncio.run(main())
 
 ---
 
-## 3. Produktivbetrieb mit Uvicorn / Starlette
+## 3. Produktivbetrieb mit Uvicorn / Starlette (Zero-Redis ab `v0.2.0`)
+
+Mit `KeyValueGrantStore.from_filetree("./.bdi_state")` erhalten Sie **100 % reine Python-Dateipersistenz** inklusive TTL, und `BDIRouter(..., stateless_jwe=True)` verschlüsselt Routen per **RFC 7516 JWE (`A256GCM`)** ganz ohne Redis-Server:
 
 ```python
 import uvicorn
-from fastmcp_bdi import FastMCPBDI, RedisGrantStore
+from fastmcp_bdi import BDIRouter, FastMCPBDI, KeyValueGrantStore
 
-store = RedisGrantStore.from_url("redis://localhost:6379/0")
+store = KeyValueGrantStore.from_filetree("./.bdi_state")
 
 peer = FastMCPBDI(
     "Production-Node",
     peer_id="prod-node-01",
     public_uri="https://node01.internal/mcp",
+    store=store,
+)
+
+router = BDIRouter(
+    "Serverless-Router",
+    peer_id="mesh-router",
+    public_uri="https://router.internal/mcp",
+    stateless_jwe=True,
+    sealing_secret="cluster-geheimnis-32-bytes-jwe-a256gcm",
     store=store,
 )
 
@@ -123,10 +134,11 @@ Automatisch bereitgestellte Discovery-Endpunkte:
 Kontext: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
 
 1. INSTALLATION:
-   - `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
-   - Bei verteilten Multi-Worker-Deployments das Extra `[redis]` ergänzen.
+   - Zero-Infra-Standard (inkl. JWE Sealer + 100 % Python FileTreeStore):
+     `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Optionales Extra `[redis]` nur bei Einsatz von `RedisGrantStore`.
 2. IMPLEMENTIERUNG:
-   - `FastMCPBDI` instanziieren (kompatibel mit FastMCP 4.2+).
+   - `FastMCPBDI` oder `BDIRouter(..., stateless_jwe=True)` mit `KeyValueGrantStore.from_filetree("./.bdi_state")` instanziieren.
    - Callback-Tools mit `@peer.callback_tool` markieren und Rückgaben per `expected_output_schema` in `await caller.issue_grant(...)` absichern.
    - Mit `VirtualBDIMesh` (`from fastmcp_bdi.testing import VirtualBDIMesh`) testen und `uv run pytest -v` ausführen.
 3. DOKUMENTATION:

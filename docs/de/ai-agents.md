@@ -41,18 +41,18 @@ Lies zuerst `https://nexNation.github.io/FastMCP-BDI/llms-full.txt` (oder `AGENT
 3. Integrationstests mit `from fastmcp_bdi.testing import VirtualBDIMesh` (ohne TCP-Ports) schreiben und `uv run pytest -v` ausführen.
 ````
 
-### B. Prompt: Multi-Peer-`BDIRouter` mit Redis implementieren
+### B. Prompt: Zero-Redis Stateless-JWE-`BDIRouter` implementieren (`v0.2.0`)
 
 ````markdown
-Implementiere einen Hub-and-Spoke-MCP-BDI-Session-Broker mit `BDIRouter`, `ACLRoutePolicy` und `RedisGrantStore` aus `fastmcp_bdi`:
+Implementiere einen Hub-and-Spoke-MCP-BDI-Session-Broker mit `BDIRouter(..., stateless_jwe=True)`, `ACLRoutePolicy` und `KeyValueGrantStore` aus `fastmcp_bdi` (v0.2.0+):
 
-1. Mit Redis-Unterstützung installieren:
-   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
-2. `ACLRoutePolicy` nach Least-Privilege-Prinzip konfigurieren (`caller_peer_id -> target_peer_id -> allowed_tools`).
+1. Ohne Redis-Abhängigkeit installieren:
+   `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. `BDIRouter(..., stateless_jwe=True, sealing_secret="...")` mit `KeyValueGrantStore.from_filetree("./.bdi_state")` (100 % Python — oder einem der 20+ `AsyncKeyValue`-Stores) und `ACLRoutePolicy` konfigurieren.
 3. Knoten über `await router.register_peer(peer_id=..., mcp_endpoint=..., capabilities=[...])` registrieren.
-4. Nicht-blockierend via `await router.delegate(..., async_dispatch=True)` delegieren, sodass Aufrufer sofort eine `task_id` erhalten und Worker nur einen isolierten Proxy Grant mit Router-URL sehen.
-5. Worker rufen bei `initiate_reverse_call(...)` stets `target_tool="bdi__router_callback"` auf.
-6. End-to-End mit `VirtualBDIMesh` + `fakeredis.aioredis.FakeRedis(decode_responses=True)` testen.
+4. Nicht-blockierend via `await router.delegate(..., async_dispatch=True)` delegieren (Sealed JWE Proxy Grant `A256GCM`).
+5. Worker rufen `target_tool="bdi__router_callback"` auf oder nutzen `bdi__subscribe` / `bdi__publish_event`.
+6. End-to-End mit `VirtualBDIMesh` testen.
 ````
 
 ### C. Prompt: Dokumentation in allen 4 Sprachen (`EN`, `PT`, `ES`, `DE`) synchron halten

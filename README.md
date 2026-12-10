@@ -23,13 +23,23 @@
   <a href="./docs/README.md">Index</a>
 </p>
 
-[![Protocol](https://img.shields.io/badge/protocol-mcp--bdi%2F1.0%20(v0.2.0)-7C3AED?style=for-the-badge)](./spec/RFC-0001-BDI-v1.md)
+[![Release](https://img.shields.io/badge/release-v0.2.0-EC4899?style=for-the-badge)](https://github.com/nexNation/FastMCP-BDI/releases/tag/v0.2.0)
+[![Protocol](https://img.shields.io/badge/protocol-mcp--bdi%2F1.0-7C3AED?style=for-the-badge)](./spec/RFC-0001-BDI-v1.md)
 [![FastMCP](https://img.shields.io/badge/FastMCP-4.2%2B-0EA5E9?style=for-the-badge)](https://github.com/PrefectHQ/fastmcp)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-2563EB?style=for-the-badge&logo=python&logoColor=white)](./pyproject.toml)
 [![Security](https://img.shields.io/badge/Zero--Trust-OAuth%20%2F%20Ed25519%20JWT-10B981?style=for-the-badge)](./docs/en/security.md)
 [![License](https://img.shields.io/badge/License-Apache_2.0-F59E0B?style=for-the-badge)](./LICENSE)
 
 </div>
+
+---
+
+## ✨ What's New in `v0.2.0` — Zero-Redis Architecture & Framework Decoupling
+
+- **🔐 Stateless Sealed JWE Router (`RouteSealer` — RFC 7516 `A256GCM`):** `BDIRouter(..., stateless_jwe=True)` encrypts and authenticates `MediatedRouteRecord` inside the Proxy Grant JWT itself (`bdi_jwe`). Workers remain 100% blind to caller private URLs/tokens, while `BDIRouter` survives cold restarts and scales across 50+ serverless replicas (Cloud Run / Kubernetes / Lambda) **with zero Redis and zero database required**.
+- **🗄️ `KeyValueGrantStore` (20+ Native Backends via FastMCP `py-key-value-aio`):** Includes **`KeyValueGrantStore.from_filetree("./.bdi_state")`** (100% pure-Python persistent disk store with native TTL, zero C daemons) plus drop-in compatibility with Firestore, DynamoDB, PostgreSQL, S3, Valkey, Vault, `SQLiteGrantStore`, and `RedisGrantStore`.
+- **📡 Declarative Event Bus (`bdi__subscribe` / `bdi__publish_event`):** Grant-backed pub/sub with glob topics (`message.*`), multi-tenant isolation (`tenant_id`), payload filters, and multi-subscriber fan-out replacing static REST webhooks.
+- **🛡️ Pure `BDIASGIMiddleware` & Canary CI:** Framework-independent ASGI JSON-RPC perimeter guard protecting raw Starlette, FastAPI, or official Anthropic `mcp` SDK apps without coupling to FastMCP internal middleware classes (`fastmcp>=4.2.0,<5.0.0`).
 
 ---
 
@@ -96,7 +106,7 @@ When nodes have opposite latency profiles or sit behind NAT — e.g., a **Voice 
 flowchart LR
     V["📞 Voice Agent<br/>(Low Latency)"]
     O["💬 Omnichannel Chat<br/>(100% Deterministic)"]
-    R{{"🛡️ BDIRouter<br/>ACL Policy + Proxy Grants<br/>Memory / Redis TTL"}}
+    R{{"🛡️ BDIRouter (v0.2)<br/>Stateless JWE A256GCM<br/>FileTree / 20+ KV Stores"}}
     C["📐 AutoCAD Agent<br/>(Behind NAT / Long Task)"]
     W["⚙️ Billing Worker<br/>(Batch Processing)"]
 
@@ -169,6 +179,26 @@ async def demo():
 asyncio.run(demo())
 ```
 
+### Zero-Redis Stateless `BDIRouter` + 100% Pure-Python Persistence (`v0.2.0`)
+
+```python
+from fastmcp_bdi import ACLRoutePolicy, BDIRouter, KeyValueGrantStore
+
+router = BDIRouter(
+    "Studio-Mesh-Router",
+    peer_id="studio-router",
+    public_uri="https://router.studio.internal/mcp",
+    stateless_jwe=True,  # RFC 7516 A256GCM sealed routes -> survives restarts with zero Redis!
+    sealing_secret="cluster-wide-32-byte-jwe-sealing-secret",
+    store=KeyValueGrantStore.from_filetree("./.bdi_state"),  # 100% pure Python (or Firestore/Postgres/Redis)
+    policy=ACLRoutePolicy({
+        "voice-agent": {"autocad-agent": {"generate_floorplan"}},
+    }),
+)
+
+app = router.http_app(path="/mcp")
+```
+
 ---
 
 ## 🛡️ Zero-Trust Security (Anti-*Confused Deputy*)
@@ -195,12 +225,14 @@ uv run python examples/studio_router_mesh.py
 This repository ships with [`AGENTS.md`](./AGENTS.md), [`skills/fastmcp-bdi/SKILL.md`](./skills/fastmcp-bdi/SKILL.md), [`llms.txt`](./llms.txt), and [`llms-full.txt`](./llms-full.txt). Paste the Markdown block below into any AI coding agent (Antigravity, Claude Code, Cursor, Copilot, Codex) to install, implement, and document with `FastMCP-BDI`:
 
 ````markdown
-# AI Agent Instructions — FastMCP-BDI (`mcp-bdi/1.0`)
+# AI Agent Instructions — FastMCP-BDI v0.2.0 (`mcp-bdi/1.0`)
 Context: https://nexNation.github.io/FastMCP-BDI/llms-full.txt | Repo rules: AGENTS.md
 
 1. INSTALLATION:
-   - Standard: `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
-   - Distributed Redis TTL: `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Zero-Infra Default (includes JWE Sealer + 100% Python FileTreeStore):
+     `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Optional Redis cluster extra:
+     `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
    - Optional Agent Skill: copy `skills/fastmcp-bdi/SKILL.md` to `~/.agents/skills/fastmcp-bdi/SKILL.md`.
 
 2. IMPLEMENTATION:
@@ -208,7 +240,8 @@ Context: https://nexNation.github.io/FastMCP-BDI/llms-full.txt | Repo rules: AGE
    - Mark reverse callback receivers with `@peer.callback_tool`.
    - Issue consumption-time grants via `await caller.issue_grant(allowed_scopes=[...], ttl_seconds=..., single_use=True, expected_output_schema={...})`.
    - Store grants on the worker (`await worker.register_inbound_grant(grant)`) and invert initiative asynchronously (`await worker.initiate_reverse_call(grant_id, tool_name, payload)`).
-   - For multi-peer / NAT-isolated meshes, use `BDIRouter` + `ACLRoutePolicy` + `RedisGrantStore`, and call `bdi__router_callback` from workers.
+   - For multi-peer / NAT-isolated meshes, use `BDIRouter(..., stateless_jwe=True, sealing_secret="...")` + `ACLRoutePolicy` (zero Redis required!) and optionally `KeyValueGrantStore.from_filetree("./.bdi_state")` (or any of FastMCP's 20+ `AsyncKeyValue` stores). Workers call `bdi__router_callback`.
+   - For non-FastMCP Starlette/FastAPI/MCP-SDK apps, wrap with `BDIASGIMiddleware`.
    - Test in-memory over real Streamable HTTP with `VirtualBDIMesh` (`fastmcp_bdi.testing`).
 
 3. DOCUMENTATION:

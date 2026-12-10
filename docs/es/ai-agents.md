@@ -41,18 +41,18 @@ Lee primero `https://nexNation.github.io/FastMCP-BDI/llms-full.txt` (o `AGENTS.m
 3. Escribe pruebas de integración con `from fastmcp_bdi.testing import VirtualBDIMesh` (sin puertos TCP) y ejecuta `uv run pytest -v`.
 ````
 
-### B. Prompt: Implementar Malla Multinodo con `BDIRouter` y Redis
+### B. Prompt: Implementar Malla Multinodo Cero-Redis con `BDIRouter` Stateless JWE (`v0.2.0`)
 
 ````markdown
-Implementa un Session Broker Hub-and-Spoke MCP-BDI usando `BDIRouter`, `ACLRoutePolicy` y `RedisGrantStore` de `fastmcp_bdi`:
+Implementa un Session Broker Hub-and-Spoke MCP-BDI usando `BDIRouter(..., stateless_jwe=True)`, `ACLRoutePolicy` y `KeyValueGrantStore` de `fastmcp_bdi` (v0.2.0+):
 
-1. Instala con soporte Redis:
-   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
-2. Configura `ACLRoutePolicy` con reglas explícitas de mínimo privilegio (`caller_peer_id -> target_peer_id -> allowed_tools`).
+1. Instala sin necesidad de Redis:
+   `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. Configura `BDIRouter(..., stateless_jwe=True, sealing_secret="...")` con `KeyValueGrantStore.from_filetree("./.bdi_state")` (100% Python puro — o cualquiera de los 20+ backends `AsyncKeyValue`) y `ACLRoutePolicy`.
 3. Registra los nodos con `await router.register_peer(peer_id=..., mcp_endpoint=..., capabilities=[...])`.
-4. Delega sin bloquear con `await router.delegate(..., async_dispatch=True)` para devolver un `task_id` inmediato mientras el worker recibe un Proxy Grant aislado apuntando solo al Router.
-5. Asegura que los workers invoquen `target_tool="bdi__router_callback"` en `initiate_reverse_call(...)`.
-6. Prueba de extremo a extremo con `VirtualBDIMesh` + `fakeredis.aioredis.FakeRedis(decode_responses=True)`.
+4. Delega sin bloquear con `await router.delegate(..., async_dispatch=True)` emitiendo un Sealed JWE Proxy Grant (`A256GCM`) apuntando solo al Router.
+5. Asegura que los workers invoquen `target_tool="bdi__router_callback"` o usen `bdi__subscribe` / `bdi__publish_event`.
+6. Prueba de extremo a extremo con `VirtualBDIMesh`.
 ````
 
 ### C. Prompt: Documentar y Sincronizar los 4 Idiomas (`EN`, `PT`, `ES`, `DE`)

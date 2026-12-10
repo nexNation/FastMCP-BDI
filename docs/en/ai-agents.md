@@ -41,18 +41,18 @@ Read `https://nexNation.github.io/FastMCP-BDI/llms-full.txt` (or `AGENTS.md`) fi
 3. Write integration tests using `from fastmcp_bdi.testing import VirtualBDIMesh` (zero TCP ports) and run `uv run pytest -v`.
 ````
 
-### B. Prompt: Implement a Multi-Node `BDIRouter` Mesh with Redis
+### B. Prompt: Implement a Zero-Redis Stateless JWE `BDIRouter` Mesh (`v0.2.0`)
 
 ````markdown
-Implement a Hub-and-Spoke MCP-BDI Session Broker using `BDIRouter`, `ACLRoutePolicy`, and `RedisGrantStore` from `fastmcp_bdi`:
+Implement a Hub-and-Spoke MCP-BDI Session Broker using `BDIRouter(..., stateless_jwe=True)`, `ACLRoutePolicy`, and `KeyValueGrantStore` from `fastmcp_bdi` (v0.2.0+):
 
-1. Install with Redis support:
-   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
-2. Configure `ACLRoutePolicy` with explicit least-privilege rules (`caller_peer_id -> target_peer_id -> allowed_tools`).
+1. Install (zero external Redis required):
+   `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. Configure `BDIRouter(..., stateless_jwe=True, sealing_secret="...")` with `KeyValueGrantStore.from_filetree("./.bdi_state")` (100% pure Python — or any of FastMCP's 20+ `AsyncKeyValue` cloud stores) and `ACLRoutePolicy`.
 3. Register peers with `await router.register_peer(peer_id=..., mcp_endpoint=..., capabilities=[...])`.
-4. Delegate tasks non-blockingly via `await router.delegate(..., async_dispatch=True)` so low-latency callers immediately receive a `task_id` while workers receive an isolated Proxy Grant pointing only to the Router.
-5. Ensure workers invoke `target_tool="bdi__router_callback"` on `initiate_reverse_call(...)`.
-6. Test end-to-end with `VirtualBDIMesh` + `fakeredis.aioredis.FakeRedis(decode_responses=True)`.
+4. Delegate tasks non-blockingly via `await router.delegate(..., async_dispatch=True)` so low-latency callers immediately receive a `task_id` while workers receive an isolated Sealed JWE Proxy Grant (`A256GCM`) pointing only to the Router.
+5. Ensure workers invoke `target_tool="bdi__router_callback"` on `initiate_reverse_call(...)`, or use `bdi__subscribe` / `bdi__publish_event` for multi-subscriber fan-out.
+6. Test end-to-end with `VirtualBDIMesh` (including cold-restart stateless JWE failover).
 ````
 
 ### C. Prompt: Document & Synchronize Across All 4 Languages (`EN`, `PT`, `ES`, `DE`)

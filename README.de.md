@@ -23,13 +23,23 @@
   <a href="./docs/README.md">Index</a>
 </p>
 
-[![Protocol](https://img.shields.io/badge/protocol-mcp--bdi%2F1.0%20(v0.2.0)-7C3AED?style=for-the-badge)](./spec/RFC-0001-BDI-v1.md)
+[![Release](https://img.shields.io/badge/release-v0.2.0-EC4899?style=for-the-badge)](https://github.com/nexNation/FastMCP-BDI/releases/tag/v0.2.0)
+[![Protocol](https://img.shields.io/badge/protocol-mcp--bdi%2F1.0-7C3AED?style=for-the-badge)](./spec/RFC-0001-BDI-v1.md)
 [![FastMCP](https://img.shields.io/badge/FastMCP-4.2%2B-0EA5E9?style=for-the-badge)](https://github.com/PrefectHQ/fastmcp)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-2563EB?style=for-the-badge&logo=python&logoColor=white)](./pyproject.toml)
 [![Security](https://img.shields.io/badge/Zero--Trust-OAuth%20%2F%20Ed25519%20JWT-10B981?style=for-the-badge)](./docs/de/security.md)
 [![License](https://img.shields.io/badge/License-Apache_2.0-F59E0B?style=for-the-badge)](./LICENSE)
 
 </div>
+
+---
+
+## ✨ Neu in `v0.2.0` — Zero-Redis-Architektur & Framework-Entkopplung
+
+- **🔐 *Stateless* Sealed-JWE-Router (`RouteSealer` — RFC 7516 `A256GCM`):** `BDIRouter(..., stateless_jwe=True)` verschlüsselt die Ursprungsroute direkt im Proxy-Grant-JWT (`bdi_jwe`) und übersteht Kaltstarts sowie 50+ *Serverless*-Replikate **ohne Redis und ohne Datenbank**.
+- **🗄️ `KeyValueGrantStore` (20+ Native Backends über FastMCP `py-key-value-aio`):** Enthält **`KeyValueGrantStore.from_filetree("./.bdi_state")`** (100 % reine Python-Dateipersistenz mit TTL) sowie Firestore, DynamoDB, PostgreSQL, S3, Valkey, Vault, `SQLiteGrantStore` und `RedisGrantStore`.
+- **📡 Deklarativer Event-Bus (`bdi__subscribe` / `bdi__publish_event`):** Multi-Subscriber-Fan-Out ohne statische REST-Webhooks.
+- **🛡️ Reine `BDIASGIMiddleware`:** Framework-unabhängige ASGI-HTTP/JSON-RPC-Middleware (`fastmcp>=4.2.0,<5.0.0`).
 
 ---
 
@@ -146,12 +156,13 @@ asyncio.run(demo())
 Dieses Repository enthält [`AGENTS.md`](./AGENTS.md), [`skills/fastmcp-bdi/SKILL.md`](./skills/fastmcp-bdi/SKILL.md), [`llms.txt`](./llms.txt) und [`llms-full.txt`](./llms-full.txt). Kopieren Sie den folgenden Markdown-Block direkt in Ihren KI-Coding-Agenten (Antigravity, Claude Code, Cursor, Copilot, Codex):
 
 ````markdown
-# KI-Agenten-Anweisungen — FastMCP-BDI (`mcp-bdi/1.0`)
+# KI-Agenten-Anweisungen — FastMCP-BDI v0.2.0 (`mcp-bdi/1.0`)
 Vollständiger Kontext: https://nexNation.github.io/FastMCP-BDI/llms-full.txt | Regeln: AGENTS.md
 
 1. INSTALLATION:
-   - Standard: `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
-   - Mit verteiltem Redis-TTL-Store: `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Zero-Infra-Standard (inkl. JWE Sealer + 100% Python FileTreeStore):
+     `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Optionales Redis-Extra: `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
    - Optionaler Agent-Skill: `skills/fastmcp-bdi/SKILL.md` nach `~/.agents/skills/fastmcp-bdi/SKILL.md` kopieren.
 
 2. IMPLEMENTIERUNG:
@@ -159,7 +170,8 @@ Vollständiger Kontext: https://nexNation.github.io/FastMCP-BDI/llms-full.txt | 
    - Callback-Zieltools mit `@peer.callback_tool` dekorieren.
    - Grants beim Aufruf über `await caller.issue_grant(allowed_scopes=[...], ttl_seconds=..., single_use=True, expected_output_schema={...})` ausstellen.
    - Grant im Worker speichern (`await worker.register_inbound_grant(grant)`) und Initiative asynchron umkehren (`await worker.initiate_reverse_call(grant_id, tool_name, payload)`).
-   - Für Multi-Peer-/NAT-Topologien `BDIRouter` + `ACLRoutePolicy` + `RedisGrantStore` und `bdi__router_callback` nutzen.
+   - Für Multi-Peer-/NAT-Topologien `BDIRouter(..., stateless_jwe=True, sealing_secret="...")` + `ACLRoutePolicy` (kein Redis erforderlich!) und optional `KeyValueGrantStore.from_filetree("./.bdi_state")` nutzen.
+   - Für reine Starlette/FastAPI/MCP-SDK-Apps `BDIASGIMiddleware` verwenden.
    - In-Memory über Streamable HTTP mit `VirtualBDIMesh` (`fastmcp_bdi.testing`) testen.
 
 3. DOKUMENTATION:

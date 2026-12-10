@@ -41,18 +41,18 @@ Leia primeiro `https://nexNation.github.io/FastMCP-BDI/llms-full.txt` (ou `AGENT
 3. Escreva testes de integração usando `from fastmcp_bdi.testing import VirtualBDIMesh` (sem abrir portas TCP) e valide com `uv run pytest -v`.
 ````
 
-### B. Prompt: Implementar Malha Multi-Nó com `BDIRouter` e Redis
+### B. Prompt: Implementar Malha Multi-Nó Zero-Redis com `BDIRouter` Stateless JWE (`v0.2.0`)
 
 ````markdown
-Implemente um Session Broker Hub-and-Spoke MCP-BDI usando `BDIRouter`, `ACLRoutePolicy` e `RedisGrantStore` do pacote `fastmcp_bdi`:
+Implemente um Session Broker Hub-and-Spoke MCP-BDI usando `BDIRouter(..., stateless_jwe=True)`, `ACLRoutePolicy` e `KeyValueGrantStore` do pacote `fastmcp_bdi` (v0.2.0+):
 
-1. Instale com suporte a Redis:
-   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
-2. Configure `ACLRoutePolicy` com regras explícitas de menor privilégio (`caller_peer_id -> target_peer_id -> allowed_tools`).
+1. Instale (zero servidor Redis obrigatório):
+   `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+2. Configure `BDIRouter(..., stateless_jwe=True, sealing_secret="...")` com `KeyValueGrantStore.from_filetree("./.bdi_state")` (100% Python puro — ou qualquer um dos 20+ stores `AsyncKeyValue` do FastMCP) e `ACLRoutePolicy`.
 3. Registre os nós com `await router.register_peer(peer_id=..., mcp_endpoint=..., capabilities=[...])`.
-4. Delegue tarefas sem bloquear usando `await router.delegate(..., async_dispatch=True)` para devolver `task_id` imediato ao chamador enquanto o worker recebe um Proxy Grant isolado apontando apenas para o Roteador.
-5. Garanta que os workers acionem `target_tool="bdi__router_callback"` em `initiate_reverse_call(...)`.
-6. Teste ponta a ponta com `VirtualBDIMesh` + `fakeredis.aioredis.FakeRedis(decode_responses=True)`.
+4. Delegue tarefas sem bloquear usando `await router.delegate(..., async_dispatch=True)` devolvendo `task_id` imediato ao chamador enquanto o worker recebe um Sealed JWE Proxy Grant (`A256GCM`) apontando apenas para o Roteador.
+5. Garanta que os workers acionem `target_tool="bdi__router_callback"` em `initiate_reverse_call(...)` ou usem `bdi__subscribe` / `bdi__publish_event` para fan-out declarativo.
+6. Teste ponta a ponta com `VirtualBDIMesh` (incluindo failover stateless após restart).
 ````
 
 ### C. Prompt: Documentar e Sincronizar os 4 Idiomas (`EN`, `PT`, `ES`, `DE`)

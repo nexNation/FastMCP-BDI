@@ -1,4 +1,4 @@
-# 📖 FastMCP-BDI Documentation (`docs/`)
+# 📖 FastMCP-BDI v0.2.0 Documentation (`docs/`)
 
 Browse the documentation directly here on GitHub in **4 languages**, or open the interactive **GitHub Pages Documentation Site**:
 

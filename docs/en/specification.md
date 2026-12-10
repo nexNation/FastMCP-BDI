@@ -88,13 +88,17 @@ BDI peers MAY exchange capabilities (and optionally an inline `InitiativeGrant`)
 - `bdi__revoke_grant(grant_id)`: Revokes a grant early prior to TTL expiration.
 - `bdi__grant_status(grant_id)`: Returns status (`active`, `revoked`, `not_found`) and remaining TTL.
 
-### Router Primitives (`BDIRouter`)
+### Router & Event Bus Primitives (`BDIRouter` — `v0.2.0`)
 
 - `bdi__register_peer(peer_id, mcp_endpoint, name?, capabilities?, metadata?)`
 - `bdi__list_peers(capability?)`
-- `bdi__delegate(caller_peer_id, target_peer_id, target_tool, caller_grant, arguments?, ...)`
+- `bdi__delegate(caller_peer_id, target_peer_id, target_tool, caller_grant, arguments?, ...)` *(mints RFC 7516 `A256GCM` `bdi_jwe` Sealed Proxy Grants when `stateless_jwe=True`)*
 - `bdi__router_callback(payload, callback_tool?, proxy_grant_id?)`
 - `bdi__revoke_route(proxy_grant_id)`
+- `bdi__subscribe(topic, subscriber_grant, callback_tool?, subscriber_peer_id?, publisher_peer_id?, tenant_id?, filters?)`
+- `bdi__unsubscribe(subscription_id)`
+- `bdi__list_subscriptions(subscriber_peer_id?, tenant_id?)`
+- `bdi__publish_event(topic, payload, publisher_peer_id?, tenant_id?, correlation_id?)`
 
 ---
 

@@ -103,15 +103,15 @@ To eliminate point-to-point REST webhooks altogether, `BDIRouter` supports grant
 ## 🤖 AI Agent Markdown Blueprint (`BDIRouter` & Multi-Node Architecture)
 
 ````markdown
-# AI Task: Architect & Implement a BDIRouter Session Broker
+# AI Task: Architect & Implement a Zero-Redis Stateless JWE BDIRouter (v0.2.0)
 Context: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
 
 1. INSTALLATION:
-   `uv add "fastmcp-bdi[redis] @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
 2. IMPLEMENTATION:
-   - Instantiate `BDIRouter(name, peer_id=..., public_uri=..., store=RedisGrantStore.from_url(...), policy=ACLRoutePolicy({...}))`.
+   - Instantiate `BDIRouter(name, peer_id=..., public_uri=..., stateless_jwe=True, sealing_secret="...", store=KeyValueGrantStore.from_filetree("./.bdi_state"), policy=ACLRoutePolicy({...}))`.
    - Register each specialist node via `await router.register_peer(peer_id=..., mcp_endpoint=..., capabilities=[...])`.
-   - Delegate long tasks with `await router.delegate(..., async_dispatch=True)` and ensure workers call `bdi__router_callback` using their injected `grant_id`.
+   - Delegate long tasks with `await router.delegate(..., async_dispatch=True)` and ensure workers call `bdi__router_callback` using their injected `grant_id` (or use `bdi__subscribe`/`bdi__publish_event` for event fan-out).
 3. DOCUMENTATION:
    - Include a Mermaid Hub-and-Spoke diagram, the complete `ACLRoutePolicy` matrix, and `correlation_id` audit fields in your architecture Markdown docs.
 ````

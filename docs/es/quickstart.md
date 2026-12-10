@@ -88,18 +88,29 @@ asyncio.run(main())
 
 ---
 
-## 3. Despliegue en Producción con Uvicorn / Starlette
+## 3. Despliegue en Producción con Uvicorn / Starlette (Cero-Redis por Defecto en `v0.2.0`)
+
+Con `KeyValueGrantStore.from_filetree("./.bdi_state")` obtienes **persistencia en disco 100% Python puro** con TTL nativo, y con `BDIRouter(..., stateless_jwe=True)` las rutas viajan cifradas en **RFC 7516 JWE (`A256GCM`)** sin necesitar servidor Redis:
 
 ```python
 import uvicorn
-from fastmcp_bdi import FastMCPBDI, RedisGrantStore
+from fastmcp_bdi import BDIRouter, FastMCPBDI, KeyValueGrantStore
 
-store = RedisGrantStore.from_url("redis://localhost:6379/0")
+store = KeyValueGrantStore.from_filetree("./.bdi_state")
 
 peer = FastMCPBDI(
     "Production-Node",
     peer_id="prod-node-01",
     public_uri="https://node01.internal/mcp",
+    store=store,
+)
+
+router = BDIRouter(
+    "Serverless-Router",
+    peer_id="mesh-router",
+    public_uri="https://router.internal/mcp",
+    stateless_jwe=True,
+    sealing_secret="secreto-cluster-32-bytes-jwe-a256gcm",
     store=store,
 )
 
@@ -123,10 +134,11 @@ Endpoints públicos servidos automáticamente:
 Contexto: https://nexNation.github.io/FastMCP-BDI/llms-full.txt
 
 1. INSTALACIÓN:
-   - `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
-   - Añade `[redis]` para despliegues multi-worker distribuidos.
+   - Estándar Cero-Infra (incluye JWE Sealer + FileTreeStore 100% Python):
+     `uv add "fastmcp-bdi @ git+https://github.com/nexNation/FastMCP-BDI.git"`
+   - Añade `[redis]` opcionalmente si usas `RedisGrantStore`.
 2. IMPLEMENTACIÓN:
-   - Instancia `FastMCPBDI` (compatible con FastMCP 4.2+).
+   - Instancia `FastMCPBDI` o `BDIRouter(..., stateless_jwe=True)` con `KeyValueGrantStore.from_filetree("./.bdi_state")`.
    - Registra herramientas de retorno con `@peer.callback_tool` y valida contratos mediante `expected_output_schema` en `await caller.issue_grant(...)`.
    - Prueba en memoria con `VirtualBDIMesh` (`from fastmcp_bdi.testing import VirtualBDIMesh`) y ejecuta `uv run pytest -v`.
 3. DOCUMENTACIÓN:

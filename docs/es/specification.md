@@ -56,7 +56,15 @@ X-BDI-Caller-Peer-ID: <caller_peer_id>
 
 ---
 
-## 4. Códigos de Error JSON-RPC Estandarizados
+## 4. Primitivas del Router y Bus de Eventos (`v0.2.0`)
+
+- `bdi__register_grant`, `bdi__revoke_grant`, `bdi__grant_status` (Nodo `FastMCPBDI`)
+- `bdi__register_peer`, `bdi__list_peers`, `bdi__delegate` *(emite Proxy Grants cifrados con RFC 7516 `A256GCM` claim `bdi_jwe` cuando `stateless_jwe=True`)*, `bdi__router_callback`, `bdi__revoke_route`
+- `bdi__subscribe`, `bdi__unsubscribe`, `bdi__list_subscriptions`, `bdi__publish_event` (Bus Declarativo Pub/Sub)
+
+---
+
+## 5. Códigos de Error JSON-RPC Estandarizados
 
 | Código | Tipo de Error | Significado |
 |---|---|---|
