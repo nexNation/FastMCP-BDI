@@ -10,7 +10,7 @@ authors = [
 keywords = ["mcp", "fastmcp", "bdi", "a2a", "bidirectional-initiative", "oauth", "json-rpc", "agents"]
 requires-python = ">=3.11"
 dependencies = [
-    "fastmcp>=4.2.0",
+    "fastmcp>=4.2.0,<5.0.0",
     "httpx2>=2.16.0",
     "jsonschema>=4.23.0",
     "pyjwt[crypto]>=2.9.0",

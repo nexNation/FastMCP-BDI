@@ -30,6 +30,7 @@ from fastmcp_bdi.protocol.grants import (
 )
 from fastmcp_bdi.router.policy import AllowAllRoutePolicy, RoutePolicy
 from fastmcp_bdi.security.jwt_manager import BDITokenManager
+from fastmcp_bdi.security.sealer import RouteSealer
 from fastmcp_bdi.store.base import GrantStore
 
 logger = logging.getLogger(__name__)
@@ -66,6 +67,9 @@ class BDIRouter(FastMCPBDI):
         store: GrantStore | None = None,
         token_manager: BDITokenManager | None = None,
         policy: RoutePolicy | None = None,
+        stateless_jwe: bool = True,
+        sealing_secret: str | bytes | None = None,
+        route_sealer: RouteSealer | None = None,
         require_auth: bool = False,
         httpx_client_factory: Callable[..., Any] | None = None,
         caller_resolver: CallerResolver | None = None,
@@ -74,6 +78,8 @@ class BDIRouter(FastMCPBDI):
         **kwargs: Any,
     ) -> None:
         self.policy: RoutePolicy = policy or AllowAllRoutePolicy()
+        self.stateless_jwe = stateless_jwe
+        self.route_sealer: RouteSealer = route_sealer or RouteSealer(sealing_secret)
         self._caller_resolver = caller_resolver
         self._tenant_resolver = tenant_resolver
         self._outbound_headers_resolver = outbound_headers_resolver
@@ -220,6 +226,7 @@ class BDIRouter(FastMCPBDI):
             )
             auth_header = headers.get("authorization", "")
             verified_grant_id: str | None = None
+            sealed_jwe: str | None = None
 
             if auth_header.lower().startswith("bearer "):
                 raw_token = auth_header[7:].strip()
@@ -228,6 +235,9 @@ class BDIRouter(FastMCPBDI):
                     expected_audience=self.peer_id,
                 )
                 verified_grant_id = claims.grant_id
+                raw_jwe = claims.raw_claims.get("bdi_jwe")
+                if isinstance(raw_jwe, str) and raw_jwe:
+                    sealed_jwe = raw_jwe
                 if proxy_grant_id and proxy_grant_id != verified_grant_id:
                     raise InvalidTokenError(
                         "proxy_grant_id argument does not match authenticated Bearer token jti."
@@ -243,6 +253,7 @@ class BDIRouter(FastMCPBDI):
                 proxy_grant_id=effective_grant_id,
                 payload=payload,
                 callback_tool=callback_tool,
+                sealed_jwe=sealed_jwe,
             )
 
         @self.tool(name="bdi__revoke_route", tags={"bdi:router"})
@@ -267,9 +278,7 @@ class BDIRouter(FastMCPBDI):
             ttl_seconds: int | None = None,
         ) -> dict[str, Any]:
             """Subscribe to domain events via a BDI InitiativeGrant (replaces REST webhooks)."""
-            resolved_sub = self._resolve_verified_peer_id(
-                subscriber_peer_id, "subscriber_peer_id"
-            )
+            resolved_sub = self._resolve_verified_peer_id(subscriber_peer_id, "subscriber_peer_id")
             resolved_tenant = self._resolve_effective_tenant(tenant_id)
             sub = await self.subscribe_event(
                 subscriber_peer_id=resolved_sub,
@@ -388,6 +397,25 @@ class BDIRouter(FastMCPBDI):
                 f"default_callback_tool '{chosen_cb_tool}' is not in caller_grant.allowed_scopes."
             )
 
+        proxy_grant_id = f"grant_{uuid4().hex[:16]}"
+        expires_at = datetime.now(UTC) + timedelta(seconds=ttl_seconds)
+
+        route = MediatedRouteRecord(
+            correlation_id=parsed_caller_grant.correlation_id,
+            caller_peer_id=caller_peer_id,
+            target_peer_id=target_peer_id,
+            target_tool=target_tool,
+            proxy_grant_id=proxy_grant_id,
+            caller_grant=parsed_caller_grant,
+            default_callback_tool=chosen_cb_tool,
+            tenant_id=tenant_id,
+            expires_at=expires_at,
+        )
+
+        extra_claims: dict[str, Any] | None = None
+        if self.stateless_jwe:
+            extra_claims = {"bdi_jwe": self.route_sealer.seal_route(route)}
+
         proxy_grant = await self.issue_grant(
             allowed_scopes=["bdi__router_callback"],
             subject_peer_id=target_peer_id,
@@ -395,25 +423,17 @@ class BDIRouter(FastMCPBDI):
             correlation_id=parsed_caller_grant.correlation_id,
             max_depth=0,
             single_use=parsed_caller_grant.single_use,
+            grant_id=proxy_grant_id,
+            extra_claims=extra_claims,
             metadata={
                 "delegated_by": self.peer_id,
                 "target_tool": target_tool,
                 "tenant_id": tenant_id,
+                "stateless_jwe": self.stateless_jwe,
                 "expected_payload_schema": parsed_caller_grant.expected_output_schema,
             },
         )
 
-        route = MediatedRouteRecord(
-            correlation_id=parsed_caller_grant.correlation_id,
-            caller_peer_id=caller_peer_id,
-            target_peer_id=target_peer_id,
-            target_tool=target_tool,
-            proxy_grant_id=proxy_grant.grant_id,
-            caller_grant=parsed_caller_grant,
-            default_callback_tool=chosen_cb_tool,
-            tenant_id=tenant_id,
-            expires_at=proxy_grant.expires_at,
-        )
         await self.store.save_route(route)
 
         call_args = dict(arguments or {})
@@ -549,12 +569,20 @@ class BDIRouter(FastMCPBDI):
         proxy_grant_id: str,
         payload: dict[str, Any],
         callback_tool: str | None = None,
+        sealed_jwe: str | None = None,
     ) -> dict[str, Any]:
         """Validate a worker's reverse callback and relay it to the originating caller."""
+        if await self.store.is_revoked(proxy_grant_id):
+            raise GrantRevokedError(f"Route for grant '{proxy_grant_id}' was revoked.")
+
         route = await self.store.get_route_by_proxy_grant(proxy_grant_id)
+        if route is None and sealed_jwe and self.stateless_jwe:
+            route = self.route_sealer.unseal_route(
+                sealed_jwe,
+                expected_proxy_grant_id=proxy_grant_id,
+            )
+
         if route is None:
-            if await self.store.is_revoked(proxy_grant_id):
-                raise GrantRevokedError(f"Route for grant '{proxy_grant_id}' was revoked.")
             raise GrantNotFoundError(f"No active mediated route found for '{proxy_grant_id}'.")
 
         caller_grant = route.caller_grant

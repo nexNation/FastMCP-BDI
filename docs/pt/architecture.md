@@ -61,13 +61,35 @@ router = BDIRouter(
 
 ---
 
+## Roteamento 100% Stateless com Sealed JWE (`RouteSealer` — `v0.2.0+`)
+
+Por padrão (`stateless_jwe=True`), o `BDIRouter` criptografa e autentica o `MediatedRouteRecord` (`caller_grant`, URL interna, token original e `expected_output_schema`) dentro do próprio JWT do Proxy Grant usando **RFC 7516 JWE (`alg=dir`, `enc=A256GCM`)**:
+
+- **Zero Redis / Zero Banco Obrigatório:** Mesmo que o container do `BDIRouter` reinicie ou escale de 0 a 50 réplicas *serverless* (Cloud Run / Lambda / Kubernetes) compartilhando `sealing_secret`, qualquer réplica descriptografa o JWE em `< 0.1 ms` em memória e entrega o retorno!
+- **Isolamento Cego Preservado:** O worker recebe apenas o texto cifrado AES-256-GCM (`bdi_jwe`), continuando sem acesso à URL privada ou ao token do chamador.
+
+```python
+router = BDIRouter(
+    "Serverless-Router",
+    peer_id="serverless-router",
+    public_uri="https://router.internal/mcp",
+    stateless_jwe=True,
+    sealing_secret="segredo-cluster-32-bytes-jwe-a256gcm",
+    policy=policy,
+)
+```
+
+---
+
 ## Stores Plugáveis (`GrantStore`)
 
 | Store | Ideal Para | Mecanismo de TTL e Concorrência |
 |---|---|---|
+| `RouteSealer` (JWE `A256GCM`) | **Proxy Grants 100% *stateless* / *serverless*** (zero banco, zero Redis) | `exp` criptográfico dentro do token JWE autenticado |
+| `KeyValueGrantStore` (`FileTreeStore` / 20+ stores) | **Persistência local 100% Python puro** (`KeyValueGrantStore.from_filetree()`) ou KV em nuvem (Firestore, DynamoDB, Postgres, S3, Valkey) via `py-key-value-aio` nativo do FastMCP 4.2 | Expiração TTL nativa do `AsyncKeyValue` |
 | `MemoryGrantStore` | Desenvolvimento local, testes unitários, serviço single-process | `asyncio.Lock` com limpeza automática de itens expirados |
-| `SQLiteGrantStore` | Serviços bare-metal single-host resilientes a restart (zero dependências extras) | SQLite em modo WAL + expurgo automático indexado por `expires_ts` |
-| `RedisGrantStore` | Clusters multi-worker e instâncias distribuídas do `BDIRouter` | `SET ... EX <ttl>` nativo do Redis + consumo atômico `SET NX` |
+| `SQLiteGrantStore` | Serviços bare-metal single-host resilientes a restart (`sqlite3` stdlib) | SQLite em modo WAL + expurgo automático indexado por `expires_ts` |
+| `RedisGrantStore` | Clusters multi-worker de alto throughput | `SET ... EX <ttl>` nativo do Redis + consumo atômico `SET NX` |
 
 ---
 

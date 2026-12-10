@@ -62,13 +62,35 @@ router = BDIRouter(
 
 ---
 
+## Zero-Redis Stateless Sealed JWE Routing (`RouteSealer` — `v0.2.0+`)
+
+By default (`stateless_jwe=True`), `BDIRouter` seals the `MediatedRouteRecord` (`caller_grant`, private callback URL, original token, and `expected_output_schema`) directly inside the Proxy Grant JWT using **RFC 7516 JWE (`alg=dir`, `enc=A256GCM`)**:
+
+- **Zero Redis / Zero Database Required:** Even if `BDIRouter` restarts or scales across 50 serverless replicas (Cloud Run / Lambda / Kubernetes) sharing `sealing_secret`, any replica decrypts the JWE in `< 0.1 ms` in RAM and relays the callback!
+- **Full Blind Isolation Preserved:** The worker receives an opaque AES-256-GCM ciphertext (`bdi_jwe`) and never learns the caller's internal endpoint or token.
+
+```python
+router = BDIRouter(
+    "Serverless-Router",
+    peer_id="serverless-router",
+    public_uri="https://router.internal/mcp",
+    stateless_jwe=True,
+    sealing_secret="cluster-wide-32-byte-jwe-sealing-secret",
+    policy=policy,
+)
+```
+
+---
+
 ## Pluggable Storage Backends (`GrantStore`)
 
 | Store | Best For | TTL & Concurrency Mechanism |
 |---|---|---|
+| `RouteSealer` (JWE `A256GCM`) | **Stateless / serverless `BDIRouter` Proxy Grants** (zero DB, zero Redis) | Cryptographic `exp` inside signed & encrypted JWE token |
+| `KeyValueGrantStore` (`FileTreeStore` / 20+ stores) | **100% pure-Python disk persistence** (`KeyValueGrantStore.from_filetree()`) or cloud KV (Firestore, DynamoDB, Postgres, S3, Valkey) via FastMCP's built-in `py-key-value-aio` | Native `AsyncKeyValue` TTL expiration |
 | `MemoryGrantStore` | Local development, unit tests, single-process services | Async `asyncio.Lock` with automatic lazy TTL purge |
-| `SQLiteGrantStore` | Single-host bare-metal services surviving restarts (zero external deps) | SQLite WAL mode + indexed `expires_ts` automatic purge |
-| `RedisGrantStore` | Multi-worker production nodes & `BDIRouter` clusters | Native Redis `SET ... EX <ttl>` expiration + atomic `SET NX` single-use consumption |
+| `SQLiteGrantStore` | Single-host bare-metal services surviving restarts (stdlib `sqlite3`) | SQLite WAL mode + indexed `expires_ts` automatic purge |
+| `RedisGrantStore` | High-throughput distributed multi-worker clusters | Native Redis `SET ... EX <ttl>` expiration + atomic `SET NX` single-use lock |
 
 ---
 

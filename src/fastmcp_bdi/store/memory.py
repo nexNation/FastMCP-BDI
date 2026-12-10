@@ -93,14 +93,25 @@ class MemoryGrantStore(GrantStore):
             self._purge_expired_unlocked()
             return grant_id in self._revoked
 
-    async def consume_if_single_use(self, grant_id: str) -> bool:
+    async def consume_if_single_use(
+        self,
+        grant_id: str,
+        *,
+        force_single_use: bool = False,
+        ttl_seconds: int = 3600,
+    ) -> bool:
         async with self._lock:
             self._purge_expired_unlocked()
             if grant_id in self._revoked or grant_id in self._consumed:
                 return False
             issued = self._issued.get(grant_id)
-            if issued is not None and issued.single_use:
-                ttl = max(1, issued.ttl_remaining_seconds())
+            is_su = force_single_use or (issued is not None and issued.single_use)
+            if is_su:
+                ttl = (
+                    max(1, issued.ttl_remaining_seconds())
+                    if issued is not None
+                    else max(1, ttl_seconds)
+                )
                 self._issued.pop(grant_id, None)
                 self._consumed[grant_id] = datetime.now(UTC) + timedelta(seconds=ttl)
             return True

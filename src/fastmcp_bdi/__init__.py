@@ -25,18 +25,27 @@ from fastmcp_bdi.protocol import (
 )
 from fastmcp_bdi.router import ACLRoutePolicy, AllowAllRoutePolicy, BDIRouter, RoutePolicy
 from fastmcp_bdi.security import (
+    BDIASGIMiddleware,
     BDIScopeGuardMiddleware,
     BDITokenManager,
     BDITokenVerifier,
+    RouteSealer,
     VerifiedGrantClaims,
 )
-from fastmcp_bdi.store import GrantStore, MemoryGrantStore, RedisGrantStore, SQLiteGrantStore
+from fastmcp_bdi.store import (
+    GrantStore,
+    KeyValueGrantStore,
+    MemoryGrantStore,
+    RedisGrantStore,
+    SQLiteGrantStore,
+)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ACLRoutePolicy",
     "AllowAllRoutePolicy",
+    "BDIASGIMiddleware",
     "BDI_EXPERIMENTAL_KEY",
     "BDI_PROTOCOL_ID",
     "BDIError",
@@ -55,6 +64,7 @@ __all__ = [
     "GrantStore",
     "InitiativeGrant",
     "InvalidTokenError",
+    "KeyValueGrantStore",
     "MediatedRouteRecord",
     "MemoryGrantStore",
     "PeerCard",
@@ -63,6 +73,7 @@ __all__ = [
     "RegisteredPeer",
     "RouteForbiddenError",
     "RoutePolicy",
+    "RouteSealer",
     "SQLiteGrantStore",
     "ScopeViolationError",
     "VerifiedGrantClaims",

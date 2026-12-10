@@ -52,9 +52,34 @@ router = BDIRouter(
     "Studio-Router",
     peer_id="studio-router",
     public_uri="https://router.internal/mcp",
+    stateless_jwe=True,
+    sealing_secret="cluster-geheimnis-32-bytes-jwe-a256gcm",
     policy=policy,
 )
 ```
+
+---
+
+## 100 % Stateless-Routing per Sealed JWE (`RouteSealer` — `v0.2.0+`)
+
+Standardmäßig (`stateless_jwe=True`) verschlüsselt `BDIRouter` den `MediatedRouteRecord` direkt im JWT des Proxy Grants per **RFC 7516 JWE (`alg=dir`, `enc=A256GCM`)**:
+
+- **Kein Redis / Keine Datenbank erforderlich:** Selbst nach einem Container-Neustart oder bei 50 *Serverless*-Replikaten (Cloud Run / Kubernetes) entschlüsselt jede Instanz mit `sealing_secret` das JWE in `< 0,1 ms` im RAM und stellt den Rückruf zu.
+- **Volle Isolierung:** Der Worker erhält nur ein opakes AES-256-GCM-Chiffrat (`bdi_jwe`) und sieht niemals die interne Aufrufer-URL.
+
+---
+
+## Austauschbare Speicher-Backends (`GrantStore`) & Deklarativer Event-Bus
+
+| Store | Ideal für | TTL-Mechanismus |
+|---|---|---|
+| `RouteSealer` (JWE `A256GCM`) | *Stateless*- / *Serverless*-Proxy-Grants (kein Redis, keine DB) | Kryptografisches `exp` im JWE |
+| `KeyValueGrantStore` (`FileTreeStore` / 20+ Stores) | **100 % reine Python-Dateipersistenz** (`KeyValueGrantStore.from_filetree()`) oder Cloud-KV (Firestore, DynamoDB, Postgres, S3, Valkey) über FastMCPs `py-key-value-aio` | Natives `AsyncKeyValue`-TTL |
+| `MemoryGrantStore` | Lokale Entwicklung & Tests | `asyncio.Lock` + TTL-Bereinigung |
+| `SQLiteGrantStore` | Einzelserver mit Neustart-Persistenz (`sqlite3` stdlib) | SQLite WAL + `expires_ts`-Index |
+| `RedisGrantStore` | Verteilte Hochlast-Cluster | Redis `SET EX` + atomares `SET NX` |
+
+Zusätzlich bietet `BDIRouter` einen **Deklarativen Event-Bus** (`bdi__subscribe`, `bdi__unsubscribe`, `bdi__list_subscriptions`, `bdi__publish_event`) für Multi-Subscriber-Fan-Out ohne klassische REST-Webhooks.
 
 ---
 

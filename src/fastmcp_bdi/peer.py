@@ -218,6 +218,8 @@ class FastMCPBDI(FastMCP):
         expected_output_schema: dict[str, Any] | None = None,
         callback_uri: str | None = None,
         metadata: dict[str, Any] | None = None,
+        grant_id: str | None = None,
+        extra_claims: dict[str, Any] | None = None,
     ) -> InitiativeGrant:
         """Issue and persist a signed InitiativeGrant authorizing a peer to call back this node."""
         if ttl_seconds <= 0:
@@ -227,11 +229,11 @@ class FastMCPBDI(FastMCP):
 
         now = datetime.now(UTC)
         expires_at = now + timedelta(seconds=ttl_seconds)
-        grant_id = f"grant_{uuid4().hex[:16]}"
+        resolved_grant_id = grant_id or f"grant_{uuid4().hex[:16]}"
         corr_id = correlation_id or f"corr_{uuid4().hex[:16]}"
 
         token = self.token_manager.sign_grant_token(
-            grant_id=grant_id,
+            grant_id=resolved_grant_id,
             issuer_peer_id=self.peer_id,
             subject_peer_id=subject_peer_id,
             audience=self.peer_id,
@@ -241,10 +243,12 @@ class FastMCPBDI(FastMCP):
             correlation_id=corr_id,
             max_depth=max_depth,
             current_depth=0,
+            single_use=single_use,
+            extra_claims=extra_claims,
         )
 
         grant = InitiativeGrant(
-            grant_id=grant_id,
+            grant_id=resolved_grant_id,
             correlation_id=corr_id,
             issuer_peer_id=self.peer_id,
             subject_peer_id=subject_peer_id,

@@ -75,21 +75,25 @@ async def start_heavy_job(task_id: str, grant: dict[str, Any]) -> dict[str, str]
     return {"status": "accepted", "grant_id": reg.grant_id}
 ```
 
-### Pattern B: Multi-Node Hub-and-Spoke via `BDIRouter`
+### Pattern B: Multi-Node Hub-and-Spoke via `BDIRouter` (Zero-Redis Stateless JWE + Pluggable Stores)
 
 Use `BDIRouter` whenever:
 - Callers have tight latency budgets (e.g., Voice Telephony, live Chat Omnichannel) and workers run heavy jobs (e.g., AutoCAD, video/PDF pipelines, scrapers).
 - Workers run behind NAT and must not learn caller private endpoints or original tokens.
-- Centralized ACL governance (`ACLRoutePolicy`) and `correlation_id` audit trails are required.
+- Centralized ACL governance (`ACLRoutePolicy`), declarative event pub/sub (`bdi__subscribe` / `bdi__publish_event`), and `correlation_id` audit trails are required.
+- **Zero-Infra by default (`v0.2.0+`):** `BDIRouter(..., stateless_jwe=True, sealing_secret="...")` seals `MediatedRouteRecord` inside the Proxy Grant JWT using **RFC 7516 JWE (`A256GCM`)** (`RouteSealer`), surviving cold restarts and serverless multi-replica scaling **without Redis**! When local or cloud KV persistence is needed, plug `KeyValueGrantStore.from_filetree("./.bdi_state")` (100% pure Python via FastMCP's `py-key-value-aio` — or any of its 20+ backends like Firestore, DynamoDB, Postgres, Valkey, Redis) or `SQLiteGrantStore`.
+- **Framework Decoupling:** Use `BDIASGIMiddleware` when protecting raw Starlette, FastAPI, or official Anthropic `mcp` SDK ASGI apps without relying on FastMCP internal middleware hooks.
 
 ```python
-from fastmcp_bdi import ACLRoutePolicy, BDIRouter, RedisGrantStore
+from fastmcp_bdi import ACLRoutePolicy, BDIRouter, KeyValueGrantStore
 
 router = BDIRouter(
     "Mesh-Router",
     peer_id="mesh-router",
     public_uri="https://router.internal/mcp",
-    store=RedisGrantStore.from_url("redis://localhost:6379/0"),
+    stateless_jwe=True,
+    sealing_secret="your-32-byte-cluster-sealing-secret",
+    store=KeyValueGrantStore.from_filetree("./.bdi_state"),  # or MemoryGrantStore / RedisGrantStore
     policy=ACLRoutePolicy({
         "voice-agent": {"autocad-agent": {"generate_floorplan"}},
     }),

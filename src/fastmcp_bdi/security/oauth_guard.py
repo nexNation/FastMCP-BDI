@@ -236,9 +236,14 @@ class BDIScopeGuardMiddleware(Middleware):
                 except BDIError as exc:
                     raise _mcp_bdi_error(exc.code, exc.error_type, exc.message) from exc
 
-            # Atomic single_use check & consumption
+            # Atomic single_use check & consumption (enforced from signed JWT claim too!)
             if claims.grant_id:
-                allowed_to_proceed = await self.store.consume_if_single_use(claims.grant_id)
+                rem_ttl = max(1, int((claims.expires_at - claims.issued_at).total_seconds()))
+                allowed_to_proceed = await self.store.consume_if_single_use(
+                    claims.grant_id,
+                    force_single_use=claims.single_use,
+                    ttl_seconds=rem_ttl,
+                )
                 if not allowed_to_proceed:
                     raise _mcp_bdi_error(
                         GrantRevokedError.code,

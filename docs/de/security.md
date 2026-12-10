@@ -44,6 +44,12 @@ Zum Schutz vor **Confused-Deputy**-Angriffen:
 
 ---
 
+## 5. Framework-unabhängige ASGI-Perimeter-Middleware (`BDIASGIMiddleware` — `v0.2.0+`)
+
+Um Produktivsysteme vor internen Framework-Änderungen zu schützen, stellt `fastmcp_bdi` zusätzlich `BDIASGIMiddleware` bereit: eine 100 % reine ASGI-HTTP/JSON-RPC-Middleware, die JWTs, `X-BDI-Grant-ID`, `allowed_scopes`, Widerrufe und `single_use` direkt auf Starlette- / FastAPI- / `mcp`-SDK-Ebene durchsetzt.
+
+---
+
 ## 🤖 Markdown-Blueprint für KI-Agenten (Zero-Trust-Sicherheitsprüfung & Umsetzung)
 
 ````markdown

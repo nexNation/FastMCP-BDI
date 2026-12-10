@@ -112,14 +112,25 @@ class RedisGrantStore(GrantStore):
     async def is_revoked(self, grant_id: str) -> bool:
         return bool(await self._redis.exists(self._k("revoked", grant_id)))
 
-    async def consume_if_single_use(self, grant_id: str) -> bool:
+    async def consume_if_single_use(
+        self,
+        grant_id: str,
+        *,
+        force_single_use: bool = False,
+        ttl_seconds: int = 3600,
+    ) -> bool:
         if await self.is_revoked(grant_id) or await self._redis.exists(
             self._k("consumed", grant_id)
         ):
             return False
         issued = await self.get_issued_grant(grant_id)
-        if issued is not None and issued.single_use:
-            ttl = max(1, issued.ttl_remaining_seconds())
+        is_su = force_single_use or (issued is not None and issued.single_use)
+        if is_su:
+            ttl = (
+                max(1, issued.ttl_remaining_seconds())
+                if issued is not None
+                else max(1, ttl_seconds)
+            )
             # Atomic SET NX ensures only one concurrent caller can consume a single_use grant
             acquired = await self._redis.set(
                 self._k("consumed", grant_id),

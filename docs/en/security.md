@@ -60,6 +60,12 @@ To prevent the classic **Confused Deputy** vulnerability (where Peer A grants ca
 
 ---
 
+## 5. Framework-Independent ASGI Perimeter Guard (`BDIASGIMiddleware` — `v0.2.0+`)
+
+To insulate production deployments from upstream framework internals, `fastmcp_bdi` also provides `BDIASGIMiddleware`: a 100% pure ASGI HTTP/JSON-RPC middleware that verifies JWTs, `X-BDI-Grant-ID`, `allowed_scopes`, revocations, and `single_use` consumption directly at the Starlette/FastAPI/Anthropic `mcp` SDK boundary without relying on FastMCP internal middleware classes.
+
+---
+
 ## 🤖 AI Agent Markdown Blueprint (Zero-Trust Security Audit & Implementation)
 
 ````markdown

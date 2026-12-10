@@ -91,18 +91,20 @@ async def trigger() -> InitiativeGrant:
     )
 ```
 
-### Recipe B: Hub-and-Spoke Session Broker (`BDIRouter`)
+### Recipe B: Zero-Redis Stateless JWE `BDIRouter` & `KeyValueGrantStore`
 
-Use `BDIRouter` to decouple fast callers (Voice/Chat) from slow or NAT-isolated workers (AutoCAD/Batch) under centralized `ACLRoutePolicy`:
+Use `BDIRouter` to decouple fast callers (Voice/Chat) from slow or NAT-isolated workers (AutoCAD/Batch) under centralized `ACLRoutePolicy`. Since `v0.2.0`, `BDIRouter` defaults to `stateless_jwe=True` (RFC 7516 `A256GCM` via `RouteSealer`), encrypting the caller route inside the Proxy Grant JWT so **no Redis server is required**, and supports `KeyValueGrantStore` (`FileTreeStore` 100% pure Python + 20+ `AsyncKeyValue` cloud stores), `SQLiteGrantStore`, and `BDIASGIMiddleware`:
 
 ```python
-from fastmcp_bdi import ACLRoutePolicy, BDIRouter, RedisGrantStore
+from fastmcp_bdi import ACLRoutePolicy, BDIRouter, KeyValueGrantStore
 
 router = BDIRouter(
     "Studio-Router",
     peer_id="studio-router",
     public_uri="https://router.internal/mcp",
-    store=RedisGrantStore.from_url("redis://localhost:6379/0"),
+    stateless_jwe=True,
+    sealing_secret="cluster-wide-32-byte-jwe-sealing-secret",
+    store=KeyValueGrantStore.from_filetree("./.bdi_state"),
     policy=ACLRoutePolicy({
         "voice-agent": {"autocad-agent": {"generate_floorplan"}},
     }),

@@ -52,7 +52,13 @@ class GrantStore(ABC):
         """Return True if grant_id has been explicitly revoked or consumed."""
 
     @abstractmethod
-    async def consume_if_single_use(self, grant_id: str) -> bool:
+    async def consume_if_single_use(
+        self,
+        grant_id: str,
+        *,
+        force_single_use: bool = False,
+        ttl_seconds: int = 3600,
+    ) -> bool:
         """Atomically consume a single_use issued grant.
 
         Returns True if the call is allowed to proceed, or False if the grant was

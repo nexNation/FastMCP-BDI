@@ -37,6 +37,7 @@ class VerifiedGrantClaims:
     correlation_id: str
     max_depth: int = 0
     current_depth: int = 0
+    single_use: bool = False
     is_bdi_grant: bool = True
     raw_claims: dict[str, Any] = field(default_factory=dict)
 
@@ -192,6 +193,7 @@ class BDITokenManager:
         audience: str | None = None,
         max_depth: int = 0,
         current_depth: int = 0,
+        single_use: bool = False,
         extra_claims: dict[str, Any] | None = None,
     ) -> str:
         """Mint a signed JWT representing a BDI InitiativeGrant."""
@@ -209,6 +211,7 @@ class BDITokenManager:
             "bdi_corr": correlation_id,
             "bdi_max_depth": max_depth,
             "bdi_depth": current_depth,
+            "bdi_su": single_use,
         }
         if subject_peer_id:
             payload["sub"] = subject_peer_id
@@ -292,6 +295,7 @@ class BDITokenManager:
             correlation_id=str(claims.get("bdi_corr") or claims.get("correlation_id") or ""),
             max_depth=int(claims.get("bdi_max_depth", 0)),
             current_depth=int(claims.get("bdi_depth", 0)),
+            single_use=bool(claims.get("bdi_su", False)),
             is_bdi_grant=bool(claims.get("bdi", False) or claims.get("jti")),
             raw_claims=claims,
         )

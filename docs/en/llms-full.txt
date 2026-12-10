@@ -1,9 +1,9 @@
-# FastMCP-BDI (`mcp-bdi/1.0`) — Full LLM Context (`llms-full.txt`)
+# FastMCP-BDI (`mcp-bdi/1.0` — v0.2.0) — Full LLM Context (`llms-full.txt`)
 
 Repository: https://github.com/nexNation/FastMCP-BDI
 Docs: https://nexNation.github.io/FastMCP-BDI/
 License: Apache-2.0
-Requires: Python >= 3.11, fastmcp >= 4.2.7
+Requires: Python >= 3.11, fastmcp >= 4.2.0, < 5.0.0
 
 ---
 
@@ -57,7 +57,7 @@ Key methods & decorators:
 - `await peer.revoke_issued_grant(grant_id: str, *, remote_peer_uri: str | None = None) -> bool`
 - `peer.http_app(path="/mcp")`: Returns Starlette ASGI app including `/.well-known/mcp-bdi.json` and `/.well-known/jwks.json`.
 
-### `BDIRouter(FastMCPBDI)`
+### `BDIRouter(FastMCPBDI)` (Stateless JWE + Declarative Event Bus in `v0.2.0`)
 ```python
 BDIRouter(
     name: str = "BDI-Session-Router",
@@ -67,19 +67,27 @@ BDIRouter(
     store: GrantStore | None = None,
     token_manager: BDITokenManager | None = None,
     policy: RoutePolicy | None = None,     # AllowAllRoutePolicy() or ACLRoutePolicy({...})
+    stateless_jwe: bool = True,            # Seals caller_grant in RFC 7516 JWE (A256GCM) -> zero Redis required!
+    sealing_secret: str | bytes | None = None,
+    route_sealer: RouteSealer | None = None,
     require_auth: bool = False,
 )
 ```
 Key methods:
 - `await router.register_peer(*, peer_id: str, mcp_endpoint: str, name: str | None = None, capabilities: list[str] | None = None, metadata: dict | None = None) -> RegisteredPeer`
 - `await router.delegate(*, caller_peer_id: str, target_peer_id: str, target_tool: str, caller_grant: InitiativeGrant | dict, arguments: dict | None = None, default_callback_tool: str | None = None, inject_grant_id_param: str | None = "grant_id", async_dispatch: bool = True) -> dict`
-- `await router.relay_reverse_callback(*, proxy_grant_id: str, payload: dict, callback_tool: str | None = None) -> dict`
+- `await router.relay_reverse_callback(*, proxy_grant_id: str, payload: dict, callback_tool: str | None = None, sealed_jwe: str | None = None) -> dict`
+- `await router.subscribe_event(...)` / `await router.publish_event(...)` (Declarative pub/sub event bus replacing REST webhooks)
 - `await router.revoke_route(proxy_grant_id: str) -> bool`
 
-### Stores & Security
+### Stores & Security (`v0.2.0`)
+- `RouteSealer(secret)`: RFC 7516 JWE (`alg=dir`, `enc=A256GCM`) stateless route encryption built on `joserfc` + `cryptography` (zero external DB needed for `BDIRouter` Proxy Grants).
+- `KeyValueGrantStore(kv)` / `KeyValueGrantStore.from_filetree("./.bdi_state")`: Adapter for FastMCP 4.2's native `AsyncKeyValue` (`py-key-value-aio`), providing 100% pure-Python disk persistence (`FileTreeStore`) plus 20+ cloud backends (Firestore, DynamoDB, PostgreSQL, S3, Valkey, Vault).
 - `MemoryGrantStore()`: Async lock-safe in-memory store with automatic TTL cleanup.
+- `SQLiteGrantStore(db_path)`: Stdlib `sqlite3` WAL persistent store.
 - `RedisGrantStore.from_url("redis://localhost:6379/0", key_prefix="fastmcp_bdi")`: Native Redis `EXPIRE` TTL + atomic `SET NX` single-use lock.
-- `BDITokenManager.with_generated_ed25519(expected_audience=...)`
+- `BDIASGIMiddleware(app, peer_id=..., token_manager=..., store=...)`: Pure framework-independent ASGI JSON-RPC perimeter guard (protects Starlette, FastAPI, or official Anthropic `mcp` SDK apps without coupling to FastMCP internal middleware).
+- `BDITokenManager.with_generated_ed25519(expected_audience=...)` / `.from_ed25519_pem_file(path, ...)`
 - `BDITokenManager.with_shared_secret(secret_min_32_bytes, expected_audience=...)`
 - `BDITokenManager(jwks_url="https://idp.internal/.well-known/jwks.json", expected_audience=...)`
 - `VirtualBDIMesh(*peers)` (`from fastmcp_bdi.testing import VirtualBDIMesh`): Zero-port in-memory multi-host Streamable HTTP ASGI test harness.

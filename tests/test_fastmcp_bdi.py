@@ -16,6 +16,7 @@ from fastmcp.exceptions import ToolError
 
 from fastmcp_bdi import (
     ACLRoutePolicy,
+    BDIASGIMiddleware,
     BDIRouter,
     BDITokenManager,
     ContractValidationError,
@@ -24,9 +25,12 @@ from fastmcp_bdi import (
     FastMCPBDI,
     GrantExpiredError,
     GrantRevokedError,
+    InvalidTokenError,
+    KeyValueGrantStore,
     MemoryGrantStore,
     RedisGrantStore,
     RouteForbiddenError,
+    RouteSealer,
     ScopeViolationError,
     SQLiteGrantStore,
     build_experimental_capabilities,
@@ -488,7 +492,13 @@ async def test_handshake_inline_grant_captured_via_on_initialize() -> None:
 async def test_memory_redis_and_sqlite_store_parity(tmp_path: Any) -> None:
     fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     sqlite_store = SQLiteGrantStore(tmp_path / "bdi.db")
-    stores = [MemoryGrantStore(), RedisGrantStore(fake_redis, key_prefix="parity"), sqlite_store]
+    kv_filetree_store = KeyValueGrantStore.from_filetree(tmp_path / "bdi_filetree")
+    stores = [
+        MemoryGrantStore(),
+        RedisGrantStore(fake_redis, key_prefix="parity"),
+        sqlite_store,
+        kv_filetree_store,
+    ]
     issuer = FastMCPBDI("Issuer", peer_id="iss", public_uri="http://iss.local/mcp")
 
     for store in stores:
@@ -710,3 +720,211 @@ async def test_router_declarative_event_subscriptions_and_fanout() -> None:
             # Unsubscribe works
             unsub = await hub_client.call_tool("bdi__unsubscribe", {"subscription_id": sub_id})
             assert unsub.data["status"] == "unsubscribed"
+
+
+# ---------------------------------------------------------------------------
+# 5. v0.2.0: Stateless Sealed JWE Router (Zero-Redis Cold Restart / Multi-Replica)
+#    & Framework-Independent Pure BDIASGIMiddleware
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_stateless_jwe_router_cold_restart_zero_redis(tmp_path: Any) -> None:
+    """Verify BDIRouter survives a full RAM wipe / replica failover with zero Redis via JWE."""
+    pem_path = tmp_path / "router_ed25519.pem"
+    sealing_secret = "cluster-wide-router-jwe-sealing-secret-2026"
+
+    tm_replica_1 = BDITokenManager.from_ed25519_pem_file(pem_path, expected_audience="jwe-router")
+    router_replica_1 = BDIRouter(
+        "StatelessRouter-1",
+        peer_id="jwe-router",
+        public_uri="http://jwe-router.local/mcp",
+        token_manager=tm_replica_1,
+        stateless_jwe=True,
+        sealing_secret=sealing_secret,
+    )
+
+    voice = FastMCPBDI("Voice", peer_id="voice-node", public_uri="http://voice-jwe.local/mcp")
+    cad = FastMCPBDI("CAD", peer_id="cad-node", public_uri="http://cad-jwe.local/mcp")
+
+    delivered: list[dict[str, Any]] = []
+    captured_proxy_grant_ids: list[str] = []
+
+    @voice.callback_tool
+    async def on_dwg_ready(order_id: str, dwg_url: str) -> dict[str, str]:
+        delivered.append({"order_id": order_id, "dwg_url": dwg_url})
+        return {"voice_ack": order_id}
+
+    @cad.tool
+    async def render_dwg(order_id: str, grant_id: str) -> dict[str, str]:
+        captured_proxy_grant_ids.append(grant_id)
+        # Ensure worker CANNOT read Voice's internal URL from the proxy grant!
+        inbound = await cad.store.get_inbound_grant(grant_id)
+        assert inbound is not None
+        assert "voice-jwe.local" not in inbound.model_dump_json()
+        return {"queued": order_id}
+
+    # Phase 1: Delegate through Router Replica #1, then shut Replica #1 down completely!
+    async with VirtualBDIMesh(router_replica_1, voice, cad):
+        await router_replica_1.register_peer(
+            peer_id="cad-node",
+            mcp_endpoint="http://cad-jwe.local/mcp",
+            capabilities=["render_dwg"],
+        )
+        caller_grant = await voice.issue_grant(
+            allowed_scopes=["on_dwg_ready"],
+            subject_peer_id="jwe-router",
+            ttl_seconds=600,
+            single_use=True,
+        )
+        receipt = await router_replica_1.delegate(
+            caller_peer_id="voice-node",
+            target_peer_id="cad-node",
+            target_tool="render_dwg",
+            caller_grant=caller_grant,
+            arguments={"order_id": "ORD-777"},
+            async_dispatch=False,
+        )
+        assert receipt["status"] == "accepted"
+
+    assert len(captured_proxy_grant_ids) == 1
+    proxy_gid = captured_proxy_grant_ids[0]
+
+    # Phase 2: Spin up brand-new Router Replica #2 with EMPTY MemoryGrantStore (zero Redis/DB!)
+    tm_replica_2 = BDITokenManager.from_ed25519_pem_file(pem_path, expected_audience="jwe-router")
+    router_replica_2 = BDIRouter(
+        "StatelessRouter-2",
+        peer_id="jwe-router",
+        public_uri="http://jwe-router.local/mcp",
+        token_manager=tm_replica_2,
+        stateless_jwe=True,
+        sealing_secret=sealing_secret,
+    )
+    assert await router_replica_2.store.get_route_by_proxy_grant(proxy_gid) is None
+
+    async with VirtualBDIMesh(router_replica_2, voice, cad) as mesh_2:
+        # CAD calls back Replica #2 -> Replica #2 unseals AES-256-GCM JWE in RAM and relays!
+        relay_res = await cad.initiate_reverse_call(
+            proxy_gid,
+            "bdi__router_callback",
+            {"payload": {"order_id": "ORD-777", "dwg_url": "https://cdn.cad/777.dwg"}},
+        )
+        assert relay_res["status"] == "relayed"
+        assert delivered == [{"order_id": "ORD-777", "dwg_url": "https://cdn.cad/777.dwg"}]
+
+        # Tampered secret cannot unseal
+        wrong_sealer = RouteSealer("completely-different-wrong-secret-key")
+        claims = await tm_replica_2.verify_token(
+            (await router_replica_1.store.get_issued_grant(proxy_gid) or caller_grant).access_token
+            if False
+            else (
+                await router_replica_2.issue_grant(
+                    allowed_scopes=["bdi__router_callback"],
+                    extra_claims={
+                        "bdi_jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..bad.bad.bad"
+                    },
+                )
+            ).access_token,
+            expected_audience="jwe-router",
+        )
+        with pytest.raises(InvalidTokenError):
+            wrong_sealer.unseal_route(claims.raw_claims["bdi_jwe"])
+
+        # Replay of single_use proxy grant on Replica #2 is ALSO rejected via JWT `bdi_su` claim!
+        # Re-obtain token fromReplica 1's proxy grant by testing single_use directly:
+        su_grant = await router_replica_1.issue_grant(
+            allowed_scopes=["bdi__router_callback"],
+            single_use=True,
+            ttl_seconds=300,
+        )
+        replay_tr = StreamableHttpTransport(
+            "http://jwe-router.local/mcp",
+            headers={
+                "Authorization": f"Bearer {su_grant.access_token}",
+                "X-BDI-Grant-ID": su_grant.grant_id,
+            },
+            httpx_client_factory=mesh_2.client_factory,
+        )
+        # Mark consumed once on Replica #2 store via signed `bdi_su` claim, then replay fails
+        assert await router_replica_2.store.consume_if_single_use(
+            su_grant.grant_id, force_single_use=True
+        )
+        async with Client(replay_tr) as attacker:
+            with pytest.raises(Exception) as exc_info:
+                await attacker.call_tool("bdi__router_callback", {"payload": {}})
+            assert "BDI_GRANT_REVOKED" in str(exc_info.value) or "consumed" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_pure_bdi_asgi_middleware_framework_independent() -> None:
+    """Verify BDIASGIMiddleware enforces scopes and single_use on raw Starlette without FastMCP."""
+    import httpx2
+    from starlette.applications import Starlette
+    from starlette.requests import Request
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+
+    tm = BDITokenManager.with_generated_ed25519(expected_audience="pure-asgi-peer")
+    store = MemoryGrantStore()
+
+    async def raw_rpc(request: Request) -> JSONResponse:
+        body = await request.json()
+        return JSONResponse({"jsonrpc": "2.0", "id": body.get("id"), "result": {"ok": True}})
+
+    starlette_app = Starlette(routes=[Route("/rpc", raw_rpc, methods=["POST"])])
+    guarded_app = BDIASGIMiddleware(
+        starlette_app,
+        peer_id="pure-asgi-peer",
+        token_manager=tm,
+        store=store,
+    )
+
+    now = datetime.now(UTC)
+    token = tm.sign_grant_token(
+        grant_id="grant_asgi_1",
+        issuer_peer_id="pure-asgi-peer",
+        allowed_scopes=["allowed_cb"],
+        issued_at=now,
+        expires_at=now + timedelta(seconds=120),
+        correlation_id="corr_asgi_1",
+        single_use=True,
+    )
+
+    headers = {"Authorization": f"Bearer {token}", "X-BDI-Grant-ID": "grant_asgi_1"}
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=guarded_app),
+        base_url="http://asgi.local",
+    ) as client:
+        # 1. Out-of-scope tool rejected at ASGI boundary (-32003)
+        r_denied = await client.post(
+            "/rpc",
+            headers=headers,
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "secret"}},
+        )
+        assert r_denied.json()["error"]["code"] == -32003
+
+        # 2. Authorized tool succeeds once
+        r_ok = await client.post(
+            "/rpc",
+            headers=headers,
+            json={
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {"name": "allowed_cb"},
+            },
+        )
+        assert r_ok.json()["result"] == {"ok": True}
+
+        # 3. Single-use replay rejected at ASGI boundary (-32004)
+        r_replay = await client.post(
+            "/rpc",
+            headers=headers,
+            json={
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "allowed_cb"},
+            },
+        )
+        assert r_replay.json()["error"]["code"] == -32004

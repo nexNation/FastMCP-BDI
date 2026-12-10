@@ -44,6 +44,12 @@ Para evitar la vulnerabilidad **Confused Deputy**:
 
 ---
 
+## 5. Guardia Perimetral ASGI Independiente del Framework (`BDIASGIMiddleware` — `v0.2.0+`)
+
+Para aislar despliegues en producción de cambios internos del framework, `fastmcp_bdi` incluye `BDIASGIMiddleware`: un middleware 100% ASGI puro (HTTP/JSON-RPC) que valida JWT, `X-BDI-Grant-ID`, `allowed_scopes`, revocaciones y consumo `single_use` directamente en Starlette / FastAPI / SDK oficial `mcp`.
+
+---
+
 ## 🤖 Plantilla Markdown para IAs (Auditoría e Implementación Zero-Trust)
 
 ````markdown

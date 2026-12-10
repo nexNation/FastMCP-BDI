@@ -158,7 +158,13 @@ class SQLiteGrantStore(GrantStore):
         async with self._lock:
             return self._get_sync("revoked", grant_id) is not None
 
-    async def consume_if_single_use(self, grant_id: str) -> bool:
+    async def consume_if_single_use(
+        self,
+        grant_id: str,
+        *,
+        force_single_use: bool = False,
+        ttl_seconds: int = 3600,
+    ) -> bool:
         async with self._lock:
             if (
                 self._get_sync("revoked", grant_id) is not None
@@ -166,13 +172,17 @@ class SQLiteGrantStore(GrantStore):
             ):
                 return False
             raw_issued = self._get_sync("issued", grant_id)
-            if raw_issued is not None:
-                issued = InitiativeGrant.model_validate_json(raw_issued)
-                if issued.single_use:
-                    ttl = max(1, issued.ttl_remaining_seconds())
-                    exp_ts = (datetime.now(UTC) + timedelta(seconds=ttl)).timestamp()
-                    self._del_sync("issued", grant_id)
-                    self._put_sync("consumed", grant_id, "1", exp_ts)
+            issued = InitiativeGrant.model_validate_json(raw_issued) if raw_issued else None
+            is_su = force_single_use or (issued is not None and issued.single_use)
+            if is_su:
+                ttl = (
+                    max(1, issued.ttl_remaining_seconds())
+                    if issued is not None
+                    else max(1, ttl_seconds)
+                )
+                exp_ts = (datetime.now(UTC) + timedelta(seconds=ttl)).timestamp()
+                self._del_sync("issued", grant_id)
+                self._put_sync("consumed", grant_id, "1", exp_ts)
             return True
 
     async def save_peer(self, peer: RegisteredPeer) -> None:

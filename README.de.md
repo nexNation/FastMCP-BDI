@@ -23,7 +23,7 @@
   <a href="./docs/README.md">Index</a>
 </p>
 
-[![Protocol](https://img.shields.io/badge/protocol-mcp--bdi%2F1.0-7C3AED?style=for-the-badge)](./spec/RFC-0001-BDI-v1.md)
+[![Protocol](https://img.shields.io/badge/protocol-mcp--bdi%2F1.0%20(v0.2.0)-7C3AED?style=for-the-badge)](./spec/RFC-0001-BDI-v1.md)
 [![FastMCP](https://img.shields.io/badge/FastMCP-4.2%2B-0EA5E9?style=for-the-badge)](https://github.com/PrefectHQ/fastmcp)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-2563EB?style=for-the-badge&logo=python&logoColor=white)](./pyproject.toml)
 [![Security](https://img.shields.io/badge/Zero--Trust-OAuth%20%2F%20Ed25519%20JWT-10B981?style=for-the-badge)](./docs/de/security.md)
@@ -58,7 +58,10 @@ Das klassische **MCP** unterstützt zwar bidirektionale JSON-RPC-2.0-*Nachrichte
 | Rückgabevertrag per JSON Schema validiert | ❌ | ❌ *(manuell)* | ✅ **(`expected_output_schema`)** |
 | Aufgabenbezogene OAuth/JWT-Scopes, TTL & Einmalnutzung | ❌ | ❌ *(statisches Geheimnis)* | ✅ **(Ed25519 / RS256 / HS256 / JWKS)** |
 | Anti-Transitivitätskontrolle (`max_depth`) | ❌ | ❌ | ✅ **(Schutz vor *Confused Deputy*)** |
-| Zentraler Router mit NAT-Isolierung (`BDIRouter`) | ❌ | ❌ | ✅ **(Proxy Grants + Redis TTL)** |
+| Zentraler Router mit NAT-Isolierung (`BDIRouter`) | ❌ | ❌ | ✅ **(Stateless JWE `A256GCM` — Kein Redis erforderlich!)** |
+| Deklarativer Pub/Sub-Event-Bus (`bdi__subscribe`) | ❌ | ❌ *(Punkt-zu-Punkt)* | ✅ **(Multi-Subscriber-Fan-Out + Filter)** |
+| Austauschbare Persistenz (`AsyncKeyValue` / `FileTree` / `Redis`) | ❌ | ❌ | ✅ **(20+ Backends via FastMCP `py-key-value-aio`)** |
+| Framework-unabhängige reine ASGI-Middleware | ❌ | ❌ | ✅ **(`BDIASGIMiddleware` + SemVer `<5.0.0`)** |
 
 ---
 

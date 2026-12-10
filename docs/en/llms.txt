@@ -1,6 +1,6 @@
 # FastMCP-BDI (mcp-bdi/1.0)
 
-> Bidirectional Initiative Protocol extension for FastMCP 4.2+: symmetric session initiation, consumption-time OAuth/JWT reverse session grants with TTL and JSON Schema contracts, zero-trust dynamic tool filtering, and domain-agnostic multi-peer routing (`BDIRouter`). Works identically for AI agents and 100% deterministic systems.
+> Bidirectional Initiative Protocol (`mcp-bdi/1.0`, `v0.2.0`) extension for FastMCP 4.2+: symmetric session initiation, consumption-time OAuth/JWT reverse session grants with TTL and JSON Schema contracts, zero-trust dynamic tool filtering, pure ASGI perimeter guard (`BDIASGIMiddleware`), and domain-agnostic multi-peer routing (`BDIRouter`) with zero-Redis **Stateless Sealed JWE Proxy Grants (`A256GCM`)**, declarative event fan-out (`bdi__subscribe`/`bdi__publish_event`), and 20+ native `KeyValueGrantStore` (`AsyncKeyValue` / `FileTreeStore`) backends. Works identically for AI agents and 100% deterministic systems.
 
 ## AI & Agent Entrypoints
 
